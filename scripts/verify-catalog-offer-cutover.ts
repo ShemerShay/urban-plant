@@ -69,9 +69,14 @@ function assertSources(): void {
   assert.match(cardActions, /w-4\/5/);
   assert.match(cardActions, /ANALYTICS_EVENTS\.addToCart/);
   assert.match(cardActions, /disabled=\{!canAdd\}/);
-  // Pot thumbnails stay visible beside the no-pot chip. A selected pot uses that offer's image.
-  assert.match(cardActions, /src=\{variant\.potImage\}/);
+  // No-pot stays a text chip. One pot thumbnail is shown; its name is aria-only.
+  assert.match(cardActions, /potChipClass/);
+  assert.match(cardActions, /visiblePot\.potName/);
   assert.match(cardActions, /shop\.noPot/);
+  assert.match(cardActions, /src=\{visiblePot\.potImage\}/);
+  assert.match(cardActions, /diameterCm=\{dimensionLine\.diameterCm\}/);
+  assert.doesNotMatch(cardActions, /visiblePotDiameter|potDiameterLabel/);
+  assert.match(cardActions, /extraPotCount/);
   assert.doesNotMatch(cardActions, /shop\.inStock/);
   assert.doesNotMatch(cardActions, /backgroundColor/);
   assert.doesNotMatch(cardActions, /plant_price|pot_price|potVariantId/);

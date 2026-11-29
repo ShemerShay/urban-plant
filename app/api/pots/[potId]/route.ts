@@ -44,6 +44,9 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       ...(record.supplierPrice !== undefined || record.supplier_price !== undefined
         ? { supplierPrice: record.supplierPrice ?? record.supplier_price }
         : {}),
+      ...(record.diameterCm !== undefined || record.diameter_cm !== undefined
+        ? { diameterCm: record.diameterCm ?? record.diameter_cm }
+        : {}),
     });
     if (record.quantity !== undefined) {
       await setPotCentralQuantity({

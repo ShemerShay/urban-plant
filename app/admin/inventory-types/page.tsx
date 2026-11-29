@@ -1,8 +1,9 @@
 import Link from "next/link";
 
+import { AdminCatalogShopQr } from "@/components/admin/AdminCatalogShopQr";
 import { getLocale } from "@/lib/getLocale";
 import { t } from "@/lib/messages";
-import { routes } from "@/lib/routes";
+import { publicCatalogShopUrl, routes } from "@/lib/routes";
 
 const INVENTORY_TYPE_SECTIONS = [
   {
@@ -41,6 +42,8 @@ export default async function AdminInventoryTypesPage() {
       <p className="mb-6 text-sm leading-relaxed text-slate-600">
         {t(locale, "admin.inventoryTypes.intro")}
       </p>
+
+      <AdminCatalogShopQr locale={locale} shopUrl={publicCatalogShopUrl()} />
 
       <ul className="space-y-3">
         {INVENTORY_TYPE_SECTIONS.map((section) => (

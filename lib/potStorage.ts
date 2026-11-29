@@ -39,9 +39,13 @@ export type PotWriteCode =
   | "invalid_size_label"
   | "invalid_supplier_price"
   | "invalid_quantity"
+  | "invalid_diameter"
   | "color_required"
   | "duplicate"
   | "in_use";
+
+export const POT_DIAMETER_INVALID = "diameterCm must be a positive number";
+export const POT_DIAMETER_DECIMALS = "diameterCm must have at most 2 decimal places";
 
 export class PotWriteError extends Error {
   readonly code: PotWriteCode;
@@ -138,6 +142,20 @@ export function parsePotSupplierPrice(value: unknown): number | null {
   return cents / 100;
 }
 
+/** Empty clears the diameter. A present value must be greater than 0, with at most 2 decimals. */
+export function parsePotDiameter(value: unknown): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new PotWriteError("invalid_diameter", POT_DIAMETER_INVALID);
+  }
+  const cents = Math.round(n * 100);
+  if (Math.abs(n * 100 - cents) > 1e-6) {
+    throw new PotWriteError("invalid_diameter", POT_DIAMETER_DECIMALS);
+  }
+  return cents / 100;
+}
+
 export function parsePotQuantity(value: unknown): number {
   if (typeof value === "number" && Number.isInteger(value) && value >= 0) return value;
   if (typeof value === "string" && /^(0|[1-9]\d*)$/.test(value.trim())) return Number(value.trim());
@@ -208,15 +226,17 @@ export async function createPot(input: {
   nameHe?: unknown;
   image?: unknown;
   supplierPrice?: unknown;
+  diameterCm?: unknown;
 }): Promise<Pot> {
   const name = parseName(input.name);
   const nameHe = parseOptionalText(input.nameHe);
   const image = parseOptionalText(input.image);
   const supplierPrice =
     input.supplierPrice === undefined ? null : parsePotSupplierPrice(input.supplierPrice);
+  const diameterCm = input.diameterCm === undefined ? null : parsePotDiameter(input.diameterCm);
   const rows = await sql`
-    INSERT INTO pots (name, name_he, image, supplier_price)
-    VALUES (${name}, ${nameHe}, ${image}, ${supplierPrice})
+    INSERT INTO pots (name, name_he, image, supplier_price, diameter_cm)
+    VALUES (${name}, ${nameHe}, ${image}, ${supplierPrice}, ${diameterCm})
     RETURNING id
   `;
   const id = (rows as { id: string }[])[0]?.id;
@@ -232,6 +252,7 @@ export async function updatePot(input: {
   nameHe?: unknown;
   image?: unknown;
   supplierPrice?: unknown;
+  diameterCm?: unknown;
 }): Promise<Pot> {
   const existing = await getPotById(input.potId);
   if (!existing) throw new PotWriteError("not_found", "Pot not found");
@@ -243,9 +264,16 @@ export async function updatePot(input: {
     input.supplierPrice === undefined
       ? existing.supplierPrice
       : parsePotSupplierPrice(input.supplierPrice);
+  const diameterCm =
+    input.diameterCm === undefined ? (existing.diameterCm ?? null) : parsePotDiameter(input.diameterCm);
   await sql`
     UPDATE pots
-    SET name = ${name}, name_he = ${nameHe}, image = ${image}, supplier_price = ${supplierPrice}
+    SET
+      name = ${name},
+      name_he = ${nameHe},
+      image = ${image},
+      supplier_price = ${supplierPrice},
+      diameter_cm = ${diameterCm}
     WHERE id = ${existing.id}::uuid
   `;
   const pot = await getPotById(existing.id);

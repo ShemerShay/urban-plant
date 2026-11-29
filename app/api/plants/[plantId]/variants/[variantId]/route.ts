@@ -50,6 +50,12 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       ...(record.supplierPrice !== undefined || record.supplier_price !== undefined
         ? { supplierPrice: record.supplierPrice ?? record.supplier_price }
         : {}),
+      ...(record.heightMinCm !== undefined || record.height_min_cm !== undefined
+        ? { heightMinCm: record.heightMinCm ?? record.height_min_cm }
+        : {}),
+      ...(record.heightMaxCm !== undefined || record.height_max_cm !== undefined
+        ? { heightMaxCm: record.heightMaxCm ?? record.height_max_cm }
+        : {}),
       plantIdFromBody: record.plantId ?? record.plant_id,
     });
     return NextResponse.json({ variant });

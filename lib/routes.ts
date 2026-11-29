@@ -230,6 +230,28 @@ export function getPublicAppOrigin(): string {
 }
 
 /**
+ * Production shop used when `APP_ORIGIN` is missing or not a public HTTPS origin.
+ * Local admin must not encode localhost into a printed QR.
+ */
+const PUBLIC_CATALOG_SHOP_ORIGIN = "https://urban-plant-beherha.netlify.app";
+
+/**
+ * Absolute URL for the public catalog shop.
+ * Uses `APP_ORIGIN` when it is a valid public HTTPS origin; otherwise the production shop.
+ */
+export function publicCatalogShopUrl(): string {
+  const raw = process.env.APP_ORIGIN?.trim();
+  if (raw) {
+    try {
+      return absoluteAppUrl(getPublicAppOrigin(), routes.shop.index());
+    } catch {
+      // Fall through to the production shop.
+    }
+  }
+  return absoluteAppUrl(PUBLIC_CATALOG_SHOP_ORIGIN, routes.shop.index());
+}
+
+/**
  * Absolute Cardcom callback URLs from a validated public origin.
  * Success includes orderId + resume (for cancel→checkout).
  * Failed returns to the same checkout with paymentFailed + resume.

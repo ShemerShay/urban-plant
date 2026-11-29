@@ -63,6 +63,16 @@ export function defaultCatalogCardSizeId(
   return "";
 }
 
+/**
+ * Extra pots the card does not show.
+ * The card shows at most one pot thumbnail for the selected size.
+ * No pot, and that one thumbnail, are not part of the count.
+ */
+export function extraPotCount(eligiblePotCount: number): number {
+  if (eligiblePotCount <= 1) return 0;
+  return eligiblePotCount - 1;
+}
+
 /** Other sellable Variants on the plant page, besides the one this card resolved. */
 export function additionalVariantOptionCount(
   sizes: CatalogSizeChoice[],

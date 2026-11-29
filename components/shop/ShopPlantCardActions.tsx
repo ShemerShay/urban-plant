@@ -6,7 +6,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import { usePostHog } from "posthog-js/react";
 
 import { useShopSizeFilter } from "@/components/shop/ShopCatalogSizeFilter";
+import { CatalogDimensionLine } from "@/components/shop/CatalogDimensionLine";
 import { CatalogSizeOptions } from "@/components/shop/CatalogSizeOptions";
+import { selectionCatalogDimensions } from "@/lib/catalogDimensions";
 import {
   ANALYTICS_EVENTS,
   captureAnalyticsEvent,
@@ -20,9 +22,10 @@ import { useCatalogCart, writeCatalogCart } from "@/lib/catalogCartStore";
 import { formatCatalogPrice } from "@/lib/catalogPriceFormat";
 import type { CatalogShopCard, CatalogShopSize, CatalogShopVariant } from "@/lib/catalogShop";
 import {
-  additionalVariantOptionCount,
   catalogSizeChoices,
+  comparePotBearingVariants,
   defaultCatalogCardSizeId,
+  extraPotCount,
   resolveCardConfiguration,
   resolveExplicitConfiguration,
   variantIsEligible,
@@ -35,6 +38,13 @@ import type { Locale } from "@/lib/locale";
 const choiceFocusClass =
   "focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/55 focus-visible:ring-offset-2";
 
+const potChipClass = (selected: boolean) =>
+  `text-caption inline-flex h-7 items-center justify-center rounded-full px-2.5 font-medium whitespace-nowrap transition ${choiceFocusClass} ${
+    selected
+      ? "bg-brand text-white"
+      : "bg-neutral-100 text-foreground hover:bg-neutral-200/80"
+  }`;
+
 function eligibleNoPotVariant(size: CatalogShopSize | undefined): CatalogShopVariant | null {
   if (!size) return null;
   return (
@@ -45,9 +55,9 @@ function eligibleNoPotVariant(size: CatalogShopSize | undefined): CatalogShopVar
 
 function eligiblePotVariants(size: CatalogShopSize | undefined): CatalogShopVariant[] {
   if (!size) return [];
-  return size.variants.filter(
-    (variant) => variant.potId != null && variantIsEligible(size, variant),
-  );
+  return size.variants
+    .filter((variant) => variant.potId != null && variantIsEligible(size, variant))
+    .sort(comparePotBearingVariants);
 }
 
 /** Product page reads these when the card link is opened. */
@@ -93,16 +103,20 @@ export function ShopPlantCardActions({
   }
 
   const selectedSize = sizeOptions.find((size) => size.id === selectedSizeId);
+  const selectedVariant = selectedSize?.variants.find((variant) => variant.id === selectedVariantId);
+  /** Height from selected size, diameter from selected pot only. */
+  const dimensionLine = selectionCatalogDimensions({
+    size: selectedSize,
+    variant: selectedVariant,
+  });
   const noPotVariant = eligibleNoPotVariant(selectedSize);
   const potOptions = eligiblePotVariants(selectedSize);
+  const visiblePot = potOptions[0] ?? null;
+  const extraOptions = extraPotCount(potOptions.length);
   const resolved =
     selectedSize && selectedVariantId
       ? resolveExplicitConfiguration(selectedSize, selectedVariantId)
       : null;
-  const extraOptions = additionalVariantOptionCount(
-    plant.sizes,
-    resolved?.sellableVariantId ?? null,
-  );
   const price = resolved ? formatCatalogPrice(resolved.unitPrice, plant.currency, locale) : null;
   const productHref = resolved
     ? shopPlantHref(plant.id, resolved.plantSizeId, resolved.sellableVariantId)
@@ -180,6 +194,12 @@ export function ShopPlantCardActions({
             locale={locale}
             compact
           />
+          <CatalogDimensionLine
+            locale={locale}
+            diameterCm={dimensionLine.diameterCm}
+            heightMinCm={dimensionLine.heightMinCm}
+            heightMaxCm={dimensionLine.heightMaxCm}
+          />
         </div>
       ) : null}
       {price ? <p className="text-caption mt-1 text-neutral-600">{price}</p> : null}
@@ -195,46 +215,38 @@ export function ShopPlantCardActions({
               role="radio"
               aria-checked={Boolean(resolved && resolved.potId == null)}
               onClick={() => setSelectedVariantId(noPotVariant.id)}
-              className={`text-caption inline-flex h-7 items-center justify-center rounded-full px-2.5 font-medium transition ${choiceFocusClass} ${
-                resolved && resolved.potId == null
-                  ? "bg-brand text-white"
-                  : "bg-neutral-100 text-foreground hover:bg-neutral-200/80"
-              }`}
+              className={potChipClass(Boolean(resolved && resolved.potId == null))}
             >
               {t(locale, "shop.noPot")}
             </button>
           ) : null}
-          {potOptions.map((variant) => {
-            const selected = resolved?.sellableVariantId === variant.id;
-            return (
-              <button
-                key={variant.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                aria-label={
-                  localizedPlantText(locale, variant.potName, variant.potNameHe) ||
-                  t(locale, "shop.pots")
-                }
-                onClick={() => setSelectedVariantId(variant.id)}
-                className={`${choiceFocusClass} ${
-                  selected
-                    ? "relative h-5 w-5 overflow-hidden rounded-md bg-neutral-100 ring-2 ring-brand ring-offset-1"
-                    : "relative h-5 w-5 overflow-hidden rounded-md border border-black/15 bg-neutral-100"
-                }`}
-              >
-                {variant.potImage ? (
-                  <Image
-                    src={variant.potImage}
-                    alt=""
-                    fill
-                    className="object-cover"
-                    sizes="20px"
-                  />
-                ) : null}
-              </button>
-            );
-          })}
+          {visiblePot ? (
+            <button
+              type="button"
+              role="radio"
+              aria-checked={resolved?.sellableVariantId === visiblePot.id}
+              aria-label={
+                localizedPlantText(locale, visiblePot.potName, visiblePot.potNameHe) ||
+                t(locale, "shop.pots")
+              }
+              onClick={() => setSelectedVariantId(visiblePot.id)}
+              className={`${choiceFocusClass} ${
+                resolved?.sellableVariantId === visiblePot.id
+                  ? "relative h-5 w-5 overflow-hidden rounded-md bg-neutral-100 ring-2 ring-brand ring-offset-1"
+                  : "relative h-5 w-5 overflow-hidden rounded-md border border-black/15 bg-neutral-100"
+              }`}
+            >
+              {visiblePot.potImage ? (
+                <Image
+                  src={visiblePot.potImage}
+                  alt=""
+                  fill
+                  className="object-cover"
+                  sizes="20px"
+                />
+              ) : null}
+            </button>
+          ) : null}
           {extraOptions > 0 ? (
             <Link
               href={productHref}
@@ -252,9 +264,9 @@ export function ShopPlantCardActions({
         onClick={() => {
           void addToCart();
         }}
-        className={`text-caption mt-2 flex min-h-7 w-full items-center justify-center rounded-full px-2 py-1 text-center font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/55 focus-visible:ring-offset-2 ${
+        className={`text-caption mt-2 flex min-h-7 w-full items-center justify-center rounded-full px-2 py-1 text-center font-semibold whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/55 focus-visible:ring-offset-2 ${
           canAdd
-            ? "bg-brand text-white transition hover:bg-brand-soft"
+            ? "border border-brand bg-transparent text-brand transition hover:bg-brand-muted/15"
             : "cursor-not-allowed bg-neutral-200 text-neutral-500"
         }`}
       >

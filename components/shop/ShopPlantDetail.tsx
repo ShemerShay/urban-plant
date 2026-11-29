@@ -8,7 +8,9 @@ import { PlantHero } from "@/components/plant/PlantHero";
 import { PlantImageGallery } from "@/components/plant/PlantImageGallery";
 import { PlantProductAbout } from "@/components/plant/PlantProductAbout";
 import { PlantProductInfoGrid } from "@/components/plant/PlantProductInfoGrid";
+import { CatalogDimensionLine } from "@/components/shop/CatalogDimensionLine";
 import { CatalogSizeOptions } from "@/components/shop/CatalogSizeOptions";
+import { selectionCatalogDimensions } from "@/lib/catalogDimensions";
 import {
   ANALYTICS_EVENTS,
   captureAnalyticsEvent,
@@ -128,6 +130,11 @@ export function ShopPlantDetail({
   const selectedVariant = noPotSelected
     ? noPotVariant
     : selectedSize?.variants.find((variant) => variant.id === selectedVariantId);
+  /** Height from selected size, diameter from selected pot only. */
+  const dimensionLine = selectionCatalogDimensions({
+    size: selectedSize,
+    variant: selectedVariant,
+  });
   const resolved =
     selectedSize && selectedVariant
       ? resolveExplicitConfiguration(selectedSize, selectedVariant.id)
@@ -228,6 +235,12 @@ export function ShopPlantDetail({
                 onSelect={selectSize}
                 locale={locale}
                 labelledBy="shop-size-heading"
+              />
+              <CatalogDimensionLine
+                locale={locale}
+                diameterCm={dimensionLine.diameterCm}
+                heightMinCm={dimensionLine.heightMinCm}
+                heightMaxCm={dimensionLine.heightMaxCm}
               />
             </section>
 

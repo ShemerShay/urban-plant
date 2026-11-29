@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AdminConfirmDialog } from "@/components/admin/shared/AdminConfirmDialog";
 import { useLocale } from "@/components/locale/LocaleProvider";
+import { formatCatalogDimensions, formatCm, parseAdminCentimetres } from "@/lib/catalogDimensions";
 import { displayApiError } from "@/lib/displayLabels";
 import { formatPrice } from "@/lib/mockPlants";
 import { t } from "@/lib/messages";
@@ -16,6 +17,8 @@ type VariantRow = {
   plantId: string;
   sizeLabel?: string;
   nurseryPotDiameterCm?: number;
+  heightMinCm?: number;
+  heightMaxCm?: number;
   supplierPrice: number | null;
   quantity: number;
 };
@@ -95,6 +98,8 @@ export function AdminPlantVariantsPanel({
   const [sizeLabel, setSizeLabel] = useState("");
   const [createQuantity, setCreateQuantity] = useState("0");
   const [createSupplierCost, setCreateSupplierCost] = useState("");
+  const [createHeightMin, setCreateHeightMin] = useState("");
+  const [createHeightMax, setCreateHeightMax] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
@@ -102,6 +107,8 @@ export function AdminPlantVariantsPanel({
   const [editSize, setEditSize] = useState("");
   const [editQuantity, setEditQuantity] = useState("");
   const [editSupplierCost, setEditSupplierCost] = useState("");
+  const [editHeightMin, setEditHeightMin] = useState("");
+  const [editHeightMax, setEditHeightMax] = useState("");
   const [editError, setEditError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -148,12 +155,41 @@ export function AdminPlantVariantsPanel({
     setEditSize(variant.sizeLabel ?? "");
     setEditQuantity(String(variant.quantity));
     setEditSupplierCost(variant.supplierPrice == null ? "" : String(variant.supplierPrice));
+    setEditHeightMin(variant.heightMinCm == null ? "" : formatCm(variant.heightMinCm));
+    setEditHeightMax(variant.heightMaxCm == null ? "" : formatCm(variant.heightMaxCm));
     setEditError(null);
+  }
+
+  function readHeightPair(
+    minValue: string,
+    maxValue: string,
+  ):
+    | { ok: true; min: number | null; max: number | null }
+    | { ok: false; reason: "number" | "range" } {
+    const min = parseAdminCentimetres(minValue);
+    const max = parseAdminCentimetres(maxValue);
+    if (!min.ok || !max.ok) return { ok: false, reason: "number" };
+    if (min.value != null && max.value != null && min.value > max.value) {
+      return { ok: false, reason: "range" };
+    }
+    return { ok: true, min: min.value, max: max.value };
   }
 
   async function handleCreate() {
     const quantity = parseNonNegativeInteger(createQuantity);
     if (!isPlantSizeLabel(sizeLabel)) return;
+    const heights = readHeightPair(createHeightMin, createHeightMax);
+    if (!heights.ok) {
+      setCreateError(
+        t(
+          locale,
+          heights.reason === "range"
+            ? "admin.plants.variants.invalidHeightRange"
+            : "admin.plants.variants.invalidHeight",
+        ),
+      );
+      return;
+    }
     if (quantity == null) {
       setCreateError(t(locale, "admin.plants.variants.invalidQuantity"));
       return;
@@ -168,6 +204,8 @@ export function AdminPlantVariantsPanel({
           sizeLabel: sizeLabel.trim(),
           quantity,
           supplierPrice: createSupplierCost.trim() === "" ? null : createSupplierCost.trim(),
+          heightMinCm: heights.min,
+          heightMaxCm: heights.max,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as VariantsApiResponse;
@@ -178,6 +216,8 @@ export function AdminPlantVariantsPanel({
       setSizeLabel("");
       setCreateQuantity("0");
       setCreateSupplierCost("");
+      setCreateHeightMin("");
+      setCreateHeightMax("");
       await loadVariants();
       onSizesChanged?.();
     } catch {
@@ -188,6 +228,18 @@ export function AdminPlantVariantsPanel({
   }
 
   async function handleSaveEdit(variant: VariantRow) {
+    const heights = readHeightPair(editHeightMin, editHeightMax);
+    if (!heights.ok) {
+      setEditError(
+        t(
+          locale,
+          heights.reason === "range"
+            ? "admin.plants.variants.invalidHeightRange"
+            : "admin.plants.variants.invalidHeight",
+        ),
+      );
+      return;
+    }
     const quantity = parseNonNegativeInteger(editQuantity);
     if (quantity == null) {
       setEditError(t(locale, "admin.plants.variants.invalidQuantity"));
@@ -199,7 +251,9 @@ export function AdminPlantVariantsPanel({
     const previousSupplierPrice =
       variant.supplierPrice == null ? null : String(variant.supplierPrice);
     const priceChanged = nextSupplierPrice !== previousSupplierPrice;
-    if (!sizeChanged && delta === 0 && !priceChanged) {
+    const heightChanged =
+      heights.min !== (variant.heightMinCm ?? null) || heights.max !== (variant.heightMaxCm ?? null);
+    if (!sizeChanged && delta === 0 && !priceChanged && !heightChanged) {
       setEditingId(null);
       return;
     }
@@ -219,13 +273,14 @@ export function AdminPlantVariantsPanel({
           return;
         }
       }
-      if (sizeChanged || priceChanged) {
+      if (sizeChanged || priceChanged || heightChanged) {
         const res = await fetch(routes.api.plantVariant(plant.id, variant.id), {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...(sizeChanged ? { sizeLabel: editSize } : {}),
             ...(priceChanged ? { supplierPrice: nextSupplierPrice } : {}),
+            ...(heightChanged ? { heightMinCm: heights.min, heightMaxCm: heights.max } : {}),
           }),
         });
         const data = (await res.json().catch(() => ({}))) as VariantsApiResponse;
@@ -284,7 +339,12 @@ export function AdminPlantVariantsPanel({
         <p className="mt-3 text-sm text-slate-600">{t(locale, "admin.plants.variants.empty")}</p>
       ) : (
         <ul className="mt-3 space-y-3">
-          {variants.map((variant) => (
+          {variants.map((variant) => {
+            const heightLine = formatCatalogDimensions(locale, {
+              heightMinCm: variant.heightMinCm,
+              heightMaxCm: variant.heightMaxCm,
+            });
+            return (
             <li key={variant.id} className="rounded-2xl border border-slate-100 bg-slate-50/80 p-3">
               {editingId === variant.id ? (
                 <div className="grid gap-2 sm:grid-cols-3">
@@ -327,6 +387,24 @@ export function AdminPlantVariantsPanel({
                       onChange={(e) => setEditSupplierCost(e.target.value)}
                     />
                   </label>
+                  <label>
+                    <span className={labelClassName}>{t(locale, "admin.plants.variants.heightMin")}</span>
+                    <input
+                      className={inputClassName}
+                      inputMode="decimal"
+                      value={editHeightMin}
+                      onChange={(e) => setEditHeightMin(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    <span className={labelClassName}>{t(locale, "admin.plants.variants.heightMax")}</span>
+                    <input
+                      className={inputClassName}
+                      inputMode="decimal"
+                      value={editHeightMax}
+                      onChange={(e) => setEditHeightMax(e.target.value)}
+                    />
+                  </label>
                 </div>
               ) : (
                 <div className="text-sm text-slate-800">
@@ -341,6 +419,7 @@ export function AdminPlantVariantsPanel({
                       ? t(locale, "admin.plants.variants.supplierCostEmpty")
                       : `${t(locale, "admin.plants.supplierCost")}: ${formatPrice(variant.supplierPrice, plant.currency, locale)}`}
                   </p>
+                  {heightLine ? <p className="mt-1 text-xs text-slate-600">{heightLine}</p> : null}
                 </div>
               )}
 
@@ -391,7 +470,8 @@ export function AdminPlantVariantsPanel({
                 )}
               </div>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
 
@@ -426,6 +506,24 @@ export function AdminPlantVariantsPanel({
               inputMode="decimal"
               value={createSupplierCost}
               onChange={(e) => setCreateSupplierCost(e.target.value)}
+            />
+          </label>
+          <label>
+            <span className={labelClassName}>{t(locale, "admin.plants.variants.heightMin")}</span>
+            <input
+              className={inputClassName}
+              inputMode="decimal"
+              value={createHeightMin}
+              onChange={(e) => setCreateHeightMin(e.target.value)}
+            />
+          </label>
+          <label>
+            <span className={labelClassName}>{t(locale, "admin.plants.variants.heightMax")}</span>
+            <input
+              className={inputClassName}
+              inputMode="decimal"
+              value={createHeightMax}
+              onChange={(e) => setCreateHeightMax(e.target.value)}
             />
           </label>
         </div>

@@ -30,6 +30,9 @@ export async function POST(request: NextRequest) {
       name: record.name,
       nameHe: record.nameHe ?? record.name_he,
       image: record.image,
+      ...(record.diameterCm !== undefined || record.diameter_cm !== undefined
+        ? { diameterCm: record.diameterCm ?? record.diameter_cm }
+        : {}),
     });
     return NextResponse.json({ pot }, { status: 201 });
   } catch (error) {

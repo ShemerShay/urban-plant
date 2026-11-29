@@ -62,6 +62,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       sizeLabel: record.sizeLabel ?? record.size_label,
       quantity: parsePlantSizeOpeningQuantity(record.quantity),
       supplierPrice: record.supplierPrice ?? record.supplier_price,
+      ...(record.heightMinCm !== undefined || record.height_min_cm !== undefined
+        ? { heightMinCm: record.heightMinCm ?? record.height_min_cm }
+        : {}),
+      ...(record.heightMaxCm !== undefined || record.height_max_cm !== undefined
+        ? { heightMaxCm: record.heightMaxCm ?? record.height_max_cm }
+        : {}),
     });
     return NextResponse.json(
       { variant: created.variant, quantity: created.quantity },

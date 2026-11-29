@@ -174,9 +174,16 @@ function assertShopWiring(): void {
   assert.doesNotMatch(shopCardActions, /shopPotChoiceStaticClass|shopPotChoiceStyles|flex justify-center/);
   assert.doesNotMatch(shopCardActions, /h-\[4\.5rem\]|rounded-2xl/);
   assert.doesNotMatch(shopCardActions, /text-caption mt-2 text-neutral-600/);
-  assert.match(shopCardActions, /src=\{variant\.potImage\}/);
-  assert.match(shopCardActions, /relative h-5 w-5 overflow-hidden rounded-md border border-black\/15 bg-neutral-100/);
-  assert.match(shopCardActions, /additionalVariantOptionCount/);
+  assert.match(shopCardActions, /visiblePot\.potName/);
+  assert.match(shopCardActions, /potChipClass/);
+  assert.match(shopCardActions, /border border-brand bg-transparent text-brand/);
+  assert.match(shopCardActions, /src=\{visiblePot\.potImage\}/);
+  assert.match(shopCardActions, /diameterCm=\{dimensionLine\.diameterCm\}/);
+  assert.doesNotMatch(shopCardActions, /visiblePotDiameter|potDiameterLabel/);
+  assert.match(shopCardActions, /ring-2 ring-brand ring-offset-1/);
+  assert.match(shopCardActions, /relative h-5 w-5 overflow-hidden rounded-md/);
+  assert.match(shopCardActions, /extraPotCount/);
+  assert.doesNotMatch(shopCardActions, /additionalVariantOptionCount/);
   assert.match(shopCardActions, /extraOptions > 0/);
   assert.doesNotMatch(shopCardActions, /GalleryCue/);
   assert.doesNotMatch(shopCardActions, /shop\.unavailable/);
@@ -294,6 +301,7 @@ async function main(): Promise<void> {
 
   const {
     additionalVariantOptionCount,
+    extraPotCount,
     catalogSizeChoices,
     defaultCatalogCardSizeId,
     plantMatchesCatalogSizeFilter,
@@ -382,6 +390,10 @@ async function main(): Promise<void> {
     "sv-bare",
   );
   const counted = { ...sized, sizeLabel: "M" };
+  assert.equal(extraPotCount(0), 0);
+  assert.equal(extraPotCount(1), 0);
+  assert.equal(extraPotCount(2), 1);
+  assert.equal(extraPotCount(4), 3);
   assert.equal(additionalVariantOptionCount([counted], "sv-a"), 2);
   assert.equal(additionalVariantOptionCount([counted], "sv-none"), 2);
   assert.equal(

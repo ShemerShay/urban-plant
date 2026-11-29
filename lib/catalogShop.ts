@@ -23,6 +23,7 @@ export type CatalogShopVariant = {
   potNameHe?: string;
   potImage?: string;
   potColor?: string;
+  potDiameterCm?: number;
   offerId: string;
   unitPrice: number;
   potQuantity: number;
@@ -32,6 +33,8 @@ export type CatalogShopSize = {
   id: string;
   sizeLabel?: string;
   nurseryPotDiameterCm?: number;
+  heightMinCm?: number;
+  heightMaxCm?: number;
   quantity: number;
   variants: CatalogShopVariant[];
 };
@@ -85,6 +88,8 @@ type VariantShopRow = {
   plant_id: string;
   size_label: string | null;
   nursery_pot_diameter_cm: string | number | null;
+  height_min_cm: string | number | null;
+  height_max_cm: string | number | null;
 };
 
 type CatalogConfigurationRow = VariantShopRow & {
@@ -95,6 +100,7 @@ type CatalogConfigurationRow = VariantShopRow & {
   pot_name_he: string | null;
   pot_image: string | null;
   pot_color: string | null;
+  pot_diameter_cm: string | number | null;
   offer_id: string | null;
   consumer_price: string | number | null;
   pot_quantity: string | number;
@@ -176,6 +182,8 @@ type CatalogSnapshotRow = PlantShopRow & {
   variant_id: string | null;
   size_label: string | null;
   nursery_pot_diameter_cm: string | number | null;
+  height_min_cm: string | number | null;
+  height_max_cm: string | number | null;
   plant_quantity: string | number | null;
   sellable_variant_id: string | null;
   pot_id: string | null;
@@ -183,6 +191,7 @@ type CatalogSnapshotRow = PlantShopRow & {
   pot_name_he: string | null;
   pot_image: string | null;
   pot_color: string | null;
+  pot_diameter_cm: string | number | null;
   offer_id: string | null;
   consumer_price: string | number | null;
   pot_quantity: string | number | null;
@@ -208,7 +217,9 @@ async function readCatalogSnapshot(plantIds: string[] | null): Promise<{
         AND (${plantIds}::text[] IS NULL OR id = ANY(${plantIds}::text[]))
     ),
     requested_variants AS (
-      SELECT pv.id, pv.plant_id, pv.size_label, pv.nursery_pot_diameter_cm
+      SELECT
+        pv.id, pv.plant_id, pv.size_label, pv.nursery_pot_diameter_cm,
+        pv.height_min_cm, pv.height_max_cm
       FROM plant_variants pv
       INNER JOIN published_plants published ON published.id = pv.plant_id
     ),
@@ -264,6 +275,8 @@ async function readCatalogSnapshot(plantIds: string[] | null): Promise<{
       pv.id AS variant_id,
       pv.size_label,
       pv.nursery_pot_diameter_cm,
+      pv.height_min_cm,
+      pv.height_max_cm,
       GREATEST(
         COALESCE(i.quantity, 0) - COALESCE(plant_holds.quantity, 0),
         0
@@ -274,6 +287,7 @@ async function readCatalogSnapshot(plantIds: string[] | null): Promise<{
       pot.name_he AS pot_name_he,
       pot.image AS pot_image,
       pot.color AS pot_color,
+      pot.diameter_cm AS pot_diameter_cm,
       catalog_offers.offer_id,
       catalog_offers.consumer_price,
       CASE
@@ -322,6 +336,8 @@ async function readCatalogSnapshot(plantIds: string[] | null): Promise<{
       plant_id: row.id,
       size_label: row.size_label,
       nursery_pot_diameter_cm: row.nursery_pot_diameter_cm,
+      height_min_cm: row.height_min_cm,
+      height_max_cm: row.height_max_cm,
       plant_quantity: row.plant_quantity ?? 0,
       sellable_variant_id: row.sellable_variant_id,
       pot_id: row.pot_id,
@@ -329,6 +345,7 @@ async function readCatalogSnapshot(plantIds: string[] | null): Promise<{
       pot_name_he: row.pot_name_he,
       pot_image: row.pot_image,
       pot_color: row.pot_color,
+      pot_diameter_cm: row.pot_diameter_cm,
       offer_id: row.offer_id,
       consumer_price: row.consumer_price,
       pot_quantity: row.pot_quantity ?? 0,
@@ -351,6 +368,8 @@ function readCatalogConfiguration(rows: CatalogConfigurationRow[]): {
     if (!size) {
       const sizeLabel = optionalTrimmed(row.size_label);
       const diameter = parseDiameter(row.nursery_pot_diameter_cm);
+      const heightMinCm = parseDiameter(row.height_min_cm);
+      const heightMaxCm = parseDiameter(row.height_max_cm);
       size = {
         id: row.id,
         plantId: row.plant_id,
@@ -358,6 +377,8 @@ function readCatalogConfiguration(rows: CatalogConfigurationRow[]): {
         variants: [],
         ...(sizeLabel ? { sizeLabel } : {}),
         ...(diameter != null ? { nurseryPotDiameterCm: diameter } : {}),
+        ...(heightMinCm != null ? { heightMinCm } : {}),
+        ...(heightMaxCm != null ? { heightMaxCm } : {}),
       };
       sizesById.set(key, size);
       const labels = labelsByPlant.get(row.plant_id) ?? [];
@@ -372,6 +393,7 @@ function readCatalogConfiguration(rows: CatalogConfigurationRow[]): {
     const potNameHe = optionalTrimmed(row.pot_name_he ?? undefined);
     const potImage = optionalTrimmed(row.pot_image ?? undefined);
     const potColor = optionalTrimmed(row.pot_color ?? undefined);
+    const potDiameterCm = row.pot_id ? parseDiameter(row.pot_diameter_cm) : undefined;
     const shopVariant: CatalogShopVariant = {
       id: row.sellable_variant_id,
       potId: row.pot_id,
@@ -382,6 +404,7 @@ function readCatalogConfiguration(rows: CatalogConfigurationRow[]): {
       ...(potNameHe ? { potNameHe } : {}),
       ...(potImage ? { potImage } : {}),
       ...(potColor ? { potColor } : {}),
+      ...(potDiameterCm != null ? { potDiameterCm } : {}),
     };
     size.variants.push(shopVariant);
   }

@@ -84,6 +84,8 @@ async function main(): Promise<void> {
     "size_label",
     "nursery_pot_diameter_cm",
     "supplier_price",
+    "height_min_cm",
+    "height_max_cm",
   ]);
   const variantByName = Object.fromEntries(
     (
@@ -98,6 +100,10 @@ async function main(): Promise<void> {
   assert.equal(variantByName.size_label.is_nullable, "YES");
   assert.equal(variantByName.nursery_pot_diameter_cm.is_nullable, "YES");
   assert.equal(variantByName.supplier_price.is_nullable, "YES");
+  assert.equal(variantByName.height_min_cm.is_nullable, "YES");
+  assert.equal(variantByName.height_max_cm.is_nullable, "YES");
+  assert.equal(variantByName.height_min_cm.data_type, "numeric");
+  assert.equal(variantByName.height_max_cm.data_type, "numeric");
   assert.equal(variantByName.catalog_price, undefined);
 
   const offerVariantCol = await sql`

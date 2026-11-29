@@ -46,7 +46,7 @@ export function CatalogSizeOptions({
             role="radio"
             aria-checked={selected}
             onClick={() => onSelect(size.id)}
-            className={`flex items-center justify-center rounded-full font-medium transition ${focusClass} ${
+            className={`flex shrink-0 items-center justify-center rounded-full border-0 font-medium leading-none transition ${focusClass} ${
               compact ? "h-7 w-7 text-[11px]" : "h-10 w-10 text-sm"
             } ${
               selected

@@ -18,6 +18,8 @@ export type PlantVariant = {
   plantId: string;
   sizeLabel?: string;
   nurseryPotDiameterCm?: number;
+  heightMinCm?: number;
+  heightMaxCm?: number;
   supplierPrice: number | null;
 };
 
@@ -33,6 +35,8 @@ export type PlantVariantWriteCode =
   | "invalid_size_label"
   | "invalid_quantity"
   | "invalid_supplier_price"
+  | "invalid_height"
+  | "invalid_height_range"
   | "duplicate_size_label"
   | "plant_id_immutable"
   | "in_use";
@@ -42,6 +46,10 @@ export const PLANT_SIZE_ADMIN_QUANTITY_NOTE = "Admin quantity";
 
 export const PLANT_SIZE_QUANTITY_INVALID =
   "Quantity must be a whole number of 0 or more";
+
+export const PLANT_HEIGHT_INVALID = "height must be a positive number";
+export const PLANT_HEIGHT_DECIMALS = "height must have at most 2 decimal places";
+export const PLANT_HEIGHT_RANGE = "heightMinCm cannot exceed heightMaxCm";
 
 export class PlantVariantWriteError extends Error {
   readonly code: PlantVariantWriteCode;
@@ -58,6 +66,8 @@ type PlantVariantRow = {
   plant_id: string;
   size_label: string | null;
   nursery_pot_diameter_cm: string | number | null;
+  height_min_cm: string | number | null;
+  height_max_cm: string | number | null;
   supplier_price: string | number | null;
 };
 
@@ -82,12 +92,16 @@ export function mapPlantVariantRow(row: PlantVariantRow): PlantVariant {
       ? row.size_label.trim()
       : undefined;
   const diameter = mapDiameter(row.nursery_pot_diameter_cm);
+  const heightMinCm = mapDiameter(row.height_min_cm);
+  const heightMaxCm = mapDiameter(row.height_max_cm);
   return {
     id: row.id,
     plantId: row.plant_id,
     supplierPrice: mapSupplierPrice(row.supplier_price),
     ...(sizeLabel ? { sizeLabel } : {}),
     ...(diameter != null ? { nurseryPotDiameterCm: diameter } : {}),
+    ...(heightMinCm != null ? { heightMinCm } : {}),
+    ...(heightMaxCm != null ? { heightMaxCm } : {}),
   };
 }
 
@@ -104,7 +118,7 @@ export async function getPlantVariantById(id: string): Promise<PlantVariant | un
   const trimmed = id.trim();
   if (!trimmed) return undefined;
   const rows = await sql`
-    SELECT id, plant_id, size_label, nursery_pot_diameter_cm, supplier_price
+    SELECT id, plant_id, size_label, nursery_pot_diameter_cm, height_min_cm, height_max_cm, supplier_price
     FROM plant_variants
     WHERE id = ${trimmed}::uuid
     LIMIT 1
@@ -115,7 +129,7 @@ export async function getPlantVariantById(id: string): Promise<PlantVariant | un
 
 export async function readPlantVariants(): Promise<PlantVariant[]> {
   const rows = await sql`
-    SELECT id, plant_id, size_label, nursery_pot_diameter_cm, supplier_price
+    SELECT id, plant_id, size_label, nursery_pot_diameter_cm, height_min_cm, height_max_cm, supplier_price
     FROM plant_variants
     ORDER BY plant_id ASC, size_label ASC NULLS LAST, id ASC
   `;
@@ -126,7 +140,7 @@ export async function readPlantVariantsByPlantId(plantId: string): Promise<Plant
   const trimmed = plantId.trim();
   if (!trimmed) return [];
   const rows = await sql`
-    SELECT id, plant_id, size_label, nursery_pot_diameter_cm, supplier_price
+    SELECT id, plant_id, size_label, nursery_pot_diameter_cm, height_min_cm, height_max_cm, supplier_price
     FROM plant_variants
     WHERE plant_id = ${trimmed}
     ORDER BY size_label ASC NULLS LAST, id ASC
@@ -184,6 +198,25 @@ function parseDiameter(value: unknown): number | null {
     );
   }
   return n;
+}
+
+function parseHeight(value: unknown): number | null {
+  if (value === undefined || value === null || value === "") return null;
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
+  if (!Number.isFinite(n) || n <= 0) {
+    throw new PlantVariantWriteError("invalid_height", PLANT_HEIGHT_INVALID);
+  }
+  const cents = Math.round(n * 100);
+  if (Math.abs(n * 100 - cents) > 1e-6) {
+    throw new PlantVariantWriteError("invalid_height", PLANT_HEIGHT_DECIMALS);
+  }
+  return cents / 100;
+}
+
+function assertHeightRange(min: number | null, max: number | null): void {
+  if (min != null && max != null && min > max) {
+    throw new PlantVariantWriteError("invalid_height_range", PLANT_HEIGHT_RANGE);
+  }
 }
 
 function assertVariantIdentity(sizeLabel: string | null, diameter: number | null): void {
@@ -310,6 +343,8 @@ export async function createPlantVariant(input: {
   sizeLabel?: unknown;
   nurseryPotDiameterCm?: unknown;
   supplierPrice?: unknown;
+  heightMinCm?: unknown;
+  heightMaxCm?: unknown;
 }): Promise<PlantVariant> {
   const plantId = input.plantId.trim();
   if (!plantId) {
@@ -319,19 +354,26 @@ export async function createPlantVariant(input: {
   const sizeLabel = trimSizeLabel(input.sizeLabel);
   const diameter = parseDiameter(input.nurseryPotDiameterCm);
   const supplierPrice = parsePlantVariantSupplierPrice(input.supplierPrice);
+  const heightMinCm = input.heightMinCm === undefined ? null : parseHeight(input.heightMinCm);
+  const heightMaxCm = input.heightMaxCm === undefined ? null : parseHeight(input.heightMaxCm);
   assertVariantIdentity(sizeLabel, diameter);
   assertCanonicalPlantSize(sizeLabel, undefined);
+  assertHeightRange(heightMinCm, heightMaxCm);
   await assertUniqueSizeLabel({ plantId, sizeLabel });
 
   const rows = await sql`
-    INSERT INTO plant_variants (plant_id, size_label, nursery_pot_diameter_cm, supplier_price)
+    INSERT INTO plant_variants (
+      plant_id, size_label, nursery_pot_diameter_cm, supplier_price, height_min_cm, height_max_cm
+    )
     VALUES (
       ${plantId},
       ${sizeLabel},
       ${diameter},
-      ${supplierPrice}
+      ${supplierPrice},
+      ${heightMinCm},
+      ${heightMaxCm}
     )
-    RETURNING id, plant_id, size_label, nursery_pot_diameter_cm, supplier_price
+    RETURNING id, plant_id, size_label, nursery_pot_diameter_cm, height_min_cm, height_max_cm, supplier_price
   `;
   const row = (rows as PlantVariantRow[])[0];
   if (!row) throw new Error("Could not create variant");
@@ -357,6 +399,8 @@ export async function createPlantSizeWithOpeningQuantity(input: {
   sizeLabel?: unknown;
   quantity: number;
   supplierPrice?: unknown;
+  heightMinCm?: unknown;
+  heightMaxCm?: unknown;
 }): Promise<{ variant: PlantVariant; quantity: number }> {
   if (!Number.isInteger(input.quantity) || input.quantity < 0) {
     throw new PlantVariantWriteError("invalid_quantity", PLANT_SIZE_QUANTITY_INVALID);
@@ -365,6 +409,8 @@ export async function createPlantSizeWithOpeningQuantity(input: {
     plantId: input.plantId,
     sizeLabel: input.sizeLabel,
     supplierPrice: input.supplierPrice,
+    ...(input.heightMinCm !== undefined ? { heightMinCm: input.heightMinCm } : {}),
+    ...(input.heightMaxCm !== undefined ? { heightMaxCm: input.heightMaxCm } : {}),
   });
   if (input.quantity === 0) return { variant, quantity: 0 };
   try {
@@ -390,6 +436,8 @@ export async function updatePlantVariant(input: {
   sizeLabel?: unknown;
   nurseryPotDiameterCm?: unknown;
   supplierPrice?: unknown;
+  heightMinCm?: unknown;
+  heightMaxCm?: unknown;
   plantIdFromBody?: unknown;
 }): Promise<PlantVariant> {
   const plantId = input.plantId.trim();
@@ -421,8 +469,13 @@ export async function updatePlantVariant(input: {
     input.supplierPrice === undefined
       ? existing.supplierPrice
       : parsePlantVariantSupplierPrice(input.supplierPrice);
+  const heightMinCm =
+    input.heightMinCm === undefined ? (existing.heightMinCm ?? null) : parseHeight(input.heightMinCm);
+  const heightMaxCm =
+    input.heightMaxCm === undefined ? (existing.heightMaxCm ?? null) : parseHeight(input.heightMaxCm);
   assertVariantIdentity(sizeLabel, diameter);
   assertCanonicalPlantSize(sizeLabel, previousSize);
+  assertHeightRange(heightMinCm, heightMaxCm);
   await assertUniqueSizeLabel({ plantId, sizeLabel, excludeId: variantId });
 
   const rows = await sql`
@@ -430,9 +483,11 @@ export async function updatePlantVariant(input: {
     SET
       size_label = ${sizeLabel},
       nursery_pot_diameter_cm = ${diameter},
-      supplier_price = ${supplierPrice}
+      supplier_price = ${supplierPrice},
+      height_min_cm = ${heightMinCm},
+      height_max_cm = ${heightMaxCm}
     WHERE id = ${variantId}::uuid AND plant_id = ${plantId}
-    RETURNING id, plant_id, size_label, nursery_pot_diameter_cm, supplier_price
+    RETURNING id, plant_id, size_label, nursery_pot_diameter_cm, height_min_cm, height_max_cm, supplier_price
   `;
   const row = (rows as PlantVariantRow[])[0];
   if (!row) throw new PlantVariantWriteError("not_found", "Variant not found");

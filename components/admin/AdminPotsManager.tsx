@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import { AdminConfirmDialog } from "@/components/admin/shared/AdminConfirmDialog";
 import { PlantImagePicker } from "@/components/admin/PlantImagePicker";
 import { useLocale } from "@/components/locale/LocaleProvider";
+import { formatCm, parseAdminCentimetres } from "@/lib/catalogDimensions";
 import { displayApiError } from "@/lib/displayLabels";
 import type { Locale } from "@/lib/locale";
 import { t } from "@/lib/messages";
@@ -65,6 +66,7 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
 
   const [name, setName] = useState("");
   const [nameHe, setNameHe] = useState("");
+  const [diameter, setDiameter] = useState("");
   const [image, setImage] = useState("");
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -72,6 +74,7 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editNameHe, setEditNameHe] = useState("");
+  const [editDiameter, setEditDiameter] = useState("");
   const [editImage, setEditImage] = useState("");
   const [editSupplierCost, setEditSupplierCost] = useState("");
   const [editQuantity, setEditQuantity] = useState("0");
@@ -108,6 +111,11 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
   );
 
   async function handleCreate() {
+    const parsedDiameter = parseAdminCentimetres(diameter);
+    if (!parsedDiameter.ok) {
+      setCreateError(t(locale, "admin.pots.invalidDiameter"));
+      return;
+    }
     setIsCreating(true);
     setCreateError(null);
     try {
@@ -118,6 +126,7 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
           name: name.trim(),
           nameHe: nameHe.trim() || null,
           image: image.trim() || null,
+          diameterCm: parsedDiameter.value,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as ApiResponse;
@@ -127,6 +136,7 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
       }
       setName("");
       setNameHe("");
+      setDiameter("");
       setImage("");
       await loadPots();
     } catch {
@@ -140,6 +150,7 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
     setEditingId(pot.id);
     setEditName(pot.name);
     setEditNameHe(pot.nameHe ?? "");
+    setEditDiameter(pot.diameterCm == null ? "" : formatCm(pot.diameterCm));
     setEditImage(pot.image ?? "");
     setEditSupplierCost(pot.supplierPrice == null ? "" : String(pot.supplierPrice));
     setEditQuantity(String(pot.quantity ?? 0));
@@ -147,6 +158,11 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
   }
 
   async function handleSave(potId: string) {
+    const parsedDiameter = parseAdminCentimetres(editDiameter);
+    if (!parsedDiameter.ok) {
+      setEditError(t(locale, "admin.pots.invalidDiameter"));
+      return;
+    }
     setIsSaving(true);
     setEditError(null);
     const quantity = Number(editQuantity);
@@ -164,6 +180,7 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
           name: editName.trim(),
           nameHe: editNameHe.trim() || null,
           image: editImage.trim() || null,
+          diameterCm: parsedDiameter.value,
           supplierPrice,
           quantity,
         }),
@@ -222,6 +239,15 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
           <span className={labelClassName}>{t(locale, "admin.pots.nameHe")}</span>
           <input className={inputClassName} value={nameHe} onChange={(e) => setNameHe(e.target.value)} />
         </label>
+        <label className="block">
+          <span className={labelClassName}>{t(locale, "admin.pots.diameter")}</span>
+          <input
+            className={inputClassName}
+            inputMode="decimal"
+            value={diameter}
+            onChange={(e) => setDiameter(e.target.value)}
+          />
+        </label>
         <p className={labelClassName}>{t(locale, "admin.pots.photo")}</p>
         <PlantImagePicker
           single
@@ -271,6 +297,15 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
                         className={inputClassName}
                         value={editNameHe}
                         onChange={(e) => setEditNameHe(e.target.value)}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={labelClassName}>{t(locale, "admin.pots.diameter")}</span>
+                      <input
+                        className={inputClassName}
+                        inputMode="decimal"
+                        value={editDiameter}
+                        onChange={(e) => setEditDiameter(e.target.value)}
                       />
                     </label>
                     <p className={labelClassName}>{t(locale, "admin.pots.photo")}</p>
