@@ -33,7 +33,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
       tabIndex={-1}
       className="bg-background text-foreground mx-auto min-h-screen w-full max-w-5xl px-6 pt-10 pb-16"
     >
-      <PlantPageHeader knownPartner="" />
+      <PlantPageHeader knownPartner="" showShopNav />
       <ShopCatalogBar locale={locale} />
       <ShopPaymentReturnNotice
         locale={locale}

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import {
   CatalogPublishError,
+  PlantRemovalError,
   deletePlant,
   getPlantByIdAsync,
   updatePlant,
@@ -112,6 +113,9 @@ export async function DELETE(_request: NextRequest, { params }: RouteParams) {
     }
     return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof PlantRemovalError) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     const message = error instanceof Error ? error.message : "Could not delete plant";
     return NextResponse.json({ error: message }, { status: 500 });
   }

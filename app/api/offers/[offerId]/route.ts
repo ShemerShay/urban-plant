@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { isAdminRequest } from "@/lib/adminAuth";
 import { getPlantById } from "@/lib/plantCatalog";
 import { enrichOfferWithProduct } from "@/lib/offerEnrichment";
-import { OfferWriteError, deleteOffer, getOfferById, offerWriteHttp, updateOffer } from "@/lib/offerStorage";
+import { OfferWriteError, defaultPlantOfferAvailabilities, deleteOffer, getOfferById, offerWriteHttp, updateOffer } from "@/lib/offerStorage";
 import { inventoryTypeOrDefault } from "@/lib/inventoryType";
 import type { OfferStatus } from "@/lib/offerTypes";
 
@@ -135,13 +135,20 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     sellableVariantId = cleanString(record.sellableVariantId);
   }
 
+  const availabilities =
+    record.availabilityMode === "all" && existing.sellableVariantId && !existingIsFlower
+      ? await defaultPlantOfferAvailabilities()
+      : "availabilities" in record
+        ? record.availabilities
+        : undefined;
+
   try {
     const offer = await updateOffer(offerId, {
       ...(productId !== undefined ? { productId } : {}),
       ...(consumerPrice !== undefined ? { consumerPrice } : {}),
       ...(status ? { status } : {}),
       ...(sellableVariantId !== undefined ? { sellableVariantId } : {}),
-      ...("availabilities" in record ? { availabilities: record.availabilities } : {}),
+      ...(availabilities !== undefined ? { availabilities } : {}),
     });
     if (!offer) {
       return NextResponse.json({ error: "Offer not found" }, { status: 404 });

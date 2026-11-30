@@ -7,6 +7,7 @@ import {
   OfferWriteError,
   appendFlowerOffer,
   createOrReusePlantOffer,
+  defaultPlantOfferAvailabilities,
   offerWriteHttp,
   readOffers,
 } from "@/lib/offerStorage";
@@ -145,12 +146,19 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "sellableVariantId is required" }, { status: 400 });
   }
 
+  const availabilities =
+    record.availabilityMode === "all"
+      ? await defaultPlantOfferAvailabilities()
+      : "availabilities" in record
+        ? record.availabilities
+        : undefined;
+
   try {
     const result = await createOrReusePlantOffer({
       sellableVariantId,
       consumerPrice,
       ...(status ? { status } : {}),
-      availabilities: "availabilities" in record ? record.availabilities : undefined,
+      ...(availabilities !== undefined ? { availabilities } : {}),
       ...(record.productId !== undefined ? { productId: cleanString(record.productId) } : {}),
       ...(requestedType ? { inventoryType: requestedType } : {}),
     });

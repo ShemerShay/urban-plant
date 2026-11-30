@@ -1225,6 +1225,9 @@ async function main(): Promise<void> {
       await deletePot(potId).catch(() => undefined);
     }
     for (const locationId of locationIds) {
+      await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${locationId}`.catch(
+        () => undefined,
+      );
       await sql`DELETE FROM partner_locations WHERE id = ${locationId}`.catch(() => undefined);
     }
     if (partnerId) {

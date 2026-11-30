@@ -1,14 +1,11 @@
 'use client'
 
+import { Suspense, useEffect } from 'react'
 import posthog from 'posthog-js'
 import { PostHogProvider as PHProvider } from 'posthog-js/react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
-import {
-  INTERNAL_COOKIE_NAME,
-  INTERNAL_QUERY_PARAM,
-  INTERNAL_QUERY_VALUE,
-  INTERNAL_STORAGE_KEY,
-} from '@/lib/internalTraffic'
+import { INTERNAL_QUERY_PARAM, syncInternalBrowser } from '@/lib/internalTraffic'
 
 const posthogKey = process.env.NEXT_PUBLIC_POSTHOG_KEY
 const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST
@@ -16,26 +13,32 @@ const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST
 /**
  * Persist staff-browser status and stamp every later event with `is_internal`.
  * Must run after init and before child useEffects capture (e.g. TrackPosScan).
+ * `hint` is the App Router URL so a client navigation is seen even when this
+ * provider itself does not remount.
  */
-function applyInternalDeviceCapture(): void {
-  try {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get(INTERNAL_QUERY_PARAM) === INTERNAL_QUERY_VALUE) {
-      localStorage.setItem(INTERNAL_STORAGE_KEY, '1')
-      document.cookie = `${INTERNAL_COOKIE_NAME}=${INTERNAL_QUERY_VALUE}; Path=/; Max-Age=31536000; SameSite=Lax`
-      params.delete(INTERNAL_QUERY_PARAM)
-      const qs = params.toString()
-      const next =
-        window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash
-      window.history.replaceState(null, '', next)
-    }
-    if (localStorage.getItem(INTERNAL_STORAGE_KEY) === '1') {
-      document.cookie = `${INTERNAL_COOKIE_NAME}=${INTERNAL_QUERY_VALUE}; Path=/; Max-Age=31536000; SameSite=Lax`
-      posthog.register({ is_internal: true })
-    }
-  } catch {
-    // localStorage / history unavailable (private mode restrictions, etc.)
-  }
+function applyInternalDeviceCapture(hint?: { pathname?: string; search?: string }): void {
+  if (!syncInternalBrowser(hint)) return
+  if (!posthogKey) return
+  posthog.register({ is_internal: true })
+}
+
+/** Re-apply the staff flag on the first load and on later client navigations. */
+function InternalTrafficCapture(): null {
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  const router = useRouter()
+  const search = searchParams.toString()
+  applyInternalDeviceCapture({ pathname, search })
+
+  useEffect(() => {
+    if (searchParams.get(INTERNAL_QUERY_PARAM) !== '1') return
+    const params = new URLSearchParams(searchParams.toString())
+    params.delete(INTERNAL_QUERY_PARAM)
+    const qs = params.toString()
+    router.replace(pathname + (qs ? `?${qs}` : ''), { scroll: false })
+  }, [pathname, router, searchParams])
+
+  return null
 }
 
 /**
@@ -45,21 +48,34 @@ function applyInternalDeviceCapture(): void {
  */
 let clientInitialized = false
 function ensurePostHogClient(): void {
-  if (clientInitialized || !posthogKey || typeof window === 'undefined') return
-  posthog.init(posthogKey, {
-    api_host: posthogHost,
-    ui_host: process.env.NEXT_PUBLIC_POSTHOG_UI_HOST || posthogHost,
-    capture_pageview: false, // handled by PostHogPageView
-    capture_pageleave: true,
-  })
+  if (typeof window === 'undefined') return
+  if (!clientInitialized && posthogKey) {
+    posthog.init(posthogKey, {
+      api_host: posthogHost,
+      ui_host: process.env.NEXT_PUBLIC_POSTHOG_UI_HOST || posthogHost,
+      capture_pageview: false, // handled by PostHogPageView
+      capture_pageleave: true,
+    })
+    clientInitialized = true
+  }
+  // Window URL, before child effects. Client navigations are handled again
+  // by InternalTrafficCapture with the App Router pathname and search.
   applyInternalDeviceCapture()
-  clientInitialized = true
 }
 
 export function PostHogProvider({ children }: { children: React.ReactNode }) {
   ensurePostHogClient()
 
-  if (!posthogKey) return <>{children}</>
+  const content = (
+    <>
+      <Suspense fallback={null}>
+        <InternalTrafficCapture />
+      </Suspense>
+      {children}
+    </>
+  )
 
-  return <PHProvider client={posthog}>{children}</PHProvider>
+  if (!posthogKey) return content
+
+  return <PHProvider client={posthog}>{content}</PHProvider>
 }

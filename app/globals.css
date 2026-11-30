@@ -47,6 +47,19 @@ body {
   font-family: var(--font-display);
 }
 
+@keyframes shop-nav-in {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.shop-nav-drawer {
+  animation: shop-nav-in 180ms ease-out;
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
 }

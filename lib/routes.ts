@@ -56,6 +56,7 @@ export const routes = {
   },
   shop: {
     index: () => "/shop",
+    about: () => "/about",
     plant: (plantId: string) =>
       `/shop/plants/${encodeURIComponent(plantId.trim())}`,
     checkout: () => "/checkout/shop",

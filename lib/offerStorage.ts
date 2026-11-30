@@ -105,6 +105,7 @@ export type OfferRow = {
 type VariantPlant = {
   plantId: string;
   inventoryType: string;
+  adminHidden: boolean;
 };
 
 function mapUuid(value: string | null | undefined): string | null {
@@ -283,6 +284,21 @@ export function parseOfferAvailabilities(value: unknown): OfferAvailability[] {
     availabilities.push({ scope: scope as OfferAvailabilityScope, partnerLocationId: location });
   }
   return availabilities;
+}
+
+export async function defaultPlantOfferAvailabilities(): Promise<OfferAvailability[]> {
+  const rows = await sql`
+    SELECT id
+    FROM partner_locations
+    ORDER BY name ASC, id ASC
+  `;
+  return [
+    { scope: "catalog", partnerLocationId: null },
+    ...(rows as { id: string }[]).map((row) => ({
+      scope: "partner_location" as const,
+      partnerLocationId: row.id,
+    })),
+  ];
 }
 
 function assertConsumerPrice(value: number): void {
@@ -567,16 +583,20 @@ export async function deleteOffer(offerId: string): Promise<void> {
 
 async function readVariantPlant(sellableVariantId: string): Promise<VariantPlant | null> {
   const rows = await sql`
-    SELECT pv.plant_id, p.inventory_type
+    SELECT pv.plant_id, p.inventory_type, p.admin_hidden
     FROM sellable_variants sv
     INNER JOIN plant_variants pv ON pv.id = sv.plant_variant_id
     INNER JOIN plants p ON p.id = pv.plant_id
     WHERE sv.id = ${sellableVariantId}::uuid
     LIMIT 1
   `;
-  const row = (rows as { plant_id: string; inventory_type: string }[])[0];
+  const row = (rows as { plant_id: string; inventory_type: string; admin_hidden: boolean }[])[0];
   if (!row) return null;
-  return { plantId: row.plant_id, inventoryType: row.inventory_type };
+  return {
+    plantId: row.plant_id,
+    inventoryType: row.inventory_type,
+    adminHidden: row.admin_hidden === true,
+  };
 }
 
 function offerPriceStatusUpdate(offer: {
@@ -783,6 +803,9 @@ export async function createOrReusePlantOffer(input: {
   if (!variant) throw new OfferWriteError("not_found", OFFER_VARIANT_NOT_FOUND);
   if (variant.inventoryType === "flowers") {
     throw new OfferWriteError("invalid", OFFER_FLOWER_VARIANT_REJECTED);
+  }
+  if (variant.adminHidden) {
+    throw new OfferWriteError("conflict", OFFER_REMOVED);
   }
   if (input.inventoryType && variant.inventoryType !== input.inventoryType) {
     throw new OfferWriteError("invalid", OFFER_INVENTORY_CONFLICT);

@@ -145,6 +145,14 @@ export async function createPartnerLocation(
   if (!row) {
     throw new Error("Could not create partner");
   }
+  await sql`
+    INSERT INTO offer_availabilities (offer_id, scope, partner_location_id)
+    SELECT o.id, 'partner_location', ${row.id}
+    FROM offers o
+    WHERE o.sellable_variant_id IS NOT NULL
+      AND o.admin_hidden = false
+    ON CONFLICT ON CONSTRAINT offer_availabilities_offer_scope_location_key DO NOTHING
+  `;
   return mapPartnerLocationRow(row);
 }
 

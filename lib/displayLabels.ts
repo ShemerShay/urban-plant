@@ -164,6 +164,14 @@ const API_ERROR_KEYS: Record<string, MessageKey> = {
   "Network error while loading library": "admin.image.loadLibraryNetwork",
   "Could not save plant": "admin.plants.saveFailed",
   "Could not delete plant": "admin.plants.deleteFailed",
+  "This plant has an active offer and cannot be removed": "admin.plants.deleteBlockedOffer",
+  "This plant is assigned to a POS and cannot be removed": "admin.plants.deleteBlockedPos",
+  "This plant has an unfinished payment and cannot be removed":
+    "admin.plants.deleteBlockedPayment",
+  "This plant has an open placement and cannot be removed":
+    "admin.plants.deleteBlockedPlacement",
+  "This plant has an active catalog hold and cannot be removed":
+    "admin.plants.deleteBlockedHold",
   "Could not load plants": "admin.plants.loadFailed",
   "Network error while loading plants": "admin.plants.loadNetworkError",
   "Could not create plant": "admin.plants.createFailed",

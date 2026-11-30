@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useLocale } from "@/components/locale/LocaleProvider";
 import { AdminConfirmDialog } from "@/components/admin/shared/AdminConfirmDialog";
-import { adminCheckboxClassName } from "@/components/admin/shared/adminSelectionStyles";
 import { displayApiError, offerStatusLabel, posSpotAdminAvailabilityLabel } from "@/lib/displayLabels";
 import { formatPrice } from "@/lib/mockPlants";
 import { t } from "@/lib/messages";
@@ -81,8 +80,6 @@ type OfferDraft = {
   sellableVariantId: string;
   consumerPrice: string;
   status: OfferStatus;
-  catalog: boolean;
-  locationIds: string[];
 };
 
 const STATUS_OPTIONS: OfferStatus[] = ["active", "inactive"];
@@ -173,27 +170,12 @@ function variantLabel(
   return `${variant.plantName} · ${variant.plantSizeLabel} · ${pot}`;
 }
 
-function availabilitiesFromDraft(draft: OfferDraft): OfferAvailability[] {
-  return [
-    ...(draft.catalog ? [{ scope: "catalog" as const, partnerLocationId: null }] : []),
-    ...draft.locationIds.map((partnerLocationId) => ({
-      scope: "partner_location" as const,
-      partnerLocationId,
-    })),
-  ];
-}
-
 function offerToDraft(offer: OfferWithProduct): OfferDraft {
-  const availabilities = offer.availabilities ?? [];
   return {
     productId: offer.productId,
     sellableVariantId: offer.sellableVariantId ?? "",
     consumerPrice: String(offer.consumerPrice),
     status: offer.status,
-    catalog: availabilities.some((row) => row.scope === "catalog"),
-    locationIds: availabilities
-      .filter((row) => row.scope === "partner_location" && row.partnerLocationId)
-      .map((row) => row.partnerLocationId as string),
   };
 }
 
@@ -203,8 +185,6 @@ function emptyDraft(): OfferDraft {
     sellableVariantId: "",
     consumerPrice: "",
     status: "active",
-    catalog: false,
-    locationIds: [],
   };
 }
 
@@ -216,12 +196,16 @@ function legacyPayload(draft: OfferDraft): Record<string, unknown> {
   };
 }
 
-function plantPayload(draft: OfferDraft, includeVariant: boolean): Record<string, unknown> {
+function plantPayload(
+  draft: OfferDraft,
+  includeVariant: boolean,
+  applyDefaultAvailability: boolean,
+): Record<string, unknown> {
   return {
     ...(includeVariant ? { sellableVariantId: draft.sellableVariantId.trim() } : {}),
     consumerPrice: Number(draft.consumerPrice),
     status: draft.status,
-    availabilities: availabilitiesFromDraft(draft),
+    ...(applyDefaultAvailability ? { availabilityMode: "all" } : {}),
   };
 }
 
@@ -351,57 +335,6 @@ function PlantSelect({
   );
 }
 
-function AvailabilityFields({
-  draft,
-  locations,
-  onChange,
-}: {
-  draft: OfferDraft;
-  locations: LocationChoice[];
-  onChange: (next: OfferDraft) => void;
-}) {
-  const locale = useLocale();
-
-  function toggleLocation(locationId: string, checked: boolean) {
-    onChange({
-      ...draft,
-      locationIds: checked
-        ? [...draft.locationIds, locationId]
-        : draft.locationIds.filter((id) => id !== locationId),
-    });
-  }
-
-  return (
-    <div className="space-y-3 sm:col-span-2">
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={draft.catalog}
-          onChange={(e) => onChange({ ...draft, catalog: e.target.checked })}
-          className={adminCheckboxClassName}
-        />
-        <span className="text-sm text-slate-800">{t(locale, "admin.offers.catalog")}</span>
-      </label>
-      <fieldset>
-        <legend className={labelClassName}>{t(locale, "admin.offers.partnerLocations")}</legend>
-        <div className="mt-2 space-y-2">
-          {locations.map((location) => (
-            <label key={location.id} className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={draft.locationIds.includes(location.id)}
-                onChange={(e) => toggleLocation(location.id, e.target.checked)}
-                className={adminCheckboxClassName}
-              />
-              <span className="text-sm text-slate-800">{location.name}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-    </div>
-  );
-}
-
 function OfferFieldsForm({
   draft,
   plants,
@@ -479,13 +412,11 @@ function OfferFieldsForm({
 function PlantOfferFields({
   draft,
   variants,
-  locations,
   variantText,
   onChange,
 }: {
   draft: OfferDraft;
   variants: VariantChoice[];
-  locations: LocationChoice[];
   variantText?: string;
   onChange: (next: OfferDraft) => void;
 }) {
@@ -547,7 +478,6 @@ function PlantOfferFields({
             ))}
           </select>
         </label>
-        <AvailabilityFields draft={draft} locations={locations} onChange={onChange} />
       </div>
     </div>
   );
@@ -684,7 +614,7 @@ function AdminOfferCard({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          variantBacked ? plantPayload(draft, false) : legacyPayload(draft),
+          variantBacked ? plantPayload(draft, false, true) : legacyPayload(draft),
         ),
       });
       const data = (await res.json().catch(() => ({}))) as OffersApiResponse;
@@ -773,7 +703,6 @@ function AdminOfferCard({
                 <PlantOfferFields
                   draft={draft}
                   variants={[]}
-                  locations={locations}
                   variantText={savedVariantText}
                   onChange={setDraft}
                 />
@@ -1050,7 +979,7 @@ export function AdminOffersManager({
 
     setIsCreating(true);
     setCreateError(null);
-    const payload = isPlants ? plantPayload(createDraft, true) : legacyPayload(createDraft);
+    const payload = isPlants ? plantPayload(createDraft, true, true) : legacyPayload(createDraft);
 
     try {
       const res = await fetch(`${routes.api.offers()}?inventoryType=${inventoryType}`, {
@@ -1137,7 +1066,6 @@ export function AdminOffersManager({
                 <PlantOfferFields
                   draft={createDraft}
                   variants={variants}
-                  locations={locations}
                   onChange={setCreateDraft}
                 />
               ) : (

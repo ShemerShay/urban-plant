@@ -412,10 +412,14 @@ export function AdminSellableVariantsSection({
                 </div>
               )}
               {row.referencedByActiveOffer ? (
-                <p className="mt-2 text-sm text-amber-900">
-                  {t(locale, "admin.plants.sellableVariants.activeOfferLocked")}
+                <p className="mt-2 text-sm font-medium text-emerald-950">
+                  {t(locale, "admin.offer.active")}
                 </p>
-              ) : null}
+              ) : (
+                <p className="mt-2 text-sm font-medium text-slate-600">
+                  {t(locale, "admin.offer.inactive")}
+                </p>
+              )}
               {editingId === row.sellableVariantId && editError ? (
                 <p className="mt-2 text-sm text-red-700">{editError}</p>
               ) : null}

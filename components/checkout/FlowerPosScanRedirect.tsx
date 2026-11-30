@@ -8,6 +8,7 @@ import {
   captureOncePerSession,
   type AnalyticsCommerceProps,
 } from "@/lib/analyticsEvents";
+import { posScanInternalProps } from "@/lib/internalTraffic";
 
 /** Hard cap so analytics cannot block Cardcom. Easy to change or remove. */
 const MAX_WAIT_MS = 400;
@@ -69,6 +70,7 @@ export function FlowerPosScanRedirect({
             pocket_id,
             pocket_name,
             channel,
+            ...posScanInternalProps(),
           },
           { send_instantly: true, transport: "sendBeacon" },
         );

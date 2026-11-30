@@ -76,7 +76,7 @@ export default async function ShopCheckoutPage({ searchParams }: ShopCheckoutPag
       data-page="shop-checkout"
       className="bg-background text-foreground mx-auto min-h-screen w-full max-w-5xl px-6 pt-10 pb-16"
     >
-      <PlantPageHeader knownPartner="" />
+      <PlantPageHeader knownPartner="" showShopNav />
       <ShopCatalogBar locale={locale} showBack />
       <ShopCheckout resume={resume} paymentFailed={paymentFailedFlag && resume == null} />
     </main>

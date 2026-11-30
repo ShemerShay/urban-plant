@@ -8,6 +8,7 @@ import {
   captureOncePerSession,
   type AnalyticsCommerceProps,
 } from "@/lib/analyticsEvents";
+import { posScanInternalProps } from "@/lib/internalTraffic";
 
 /** Fires `pos_scan` once per tab session per POS spot when the QR/POS plant page mounts. */
 export function TrackPosScan({
@@ -41,6 +42,7 @@ export function TrackPosScan({
       pocket_id,
       pocket_name,
       channel,
+      ...posScanInternalProps(),
     });
     if (sent) firedRef.current = true;
   }, [

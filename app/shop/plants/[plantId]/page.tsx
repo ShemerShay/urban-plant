@@ -38,7 +38,7 @@ export default async function ShopPlantPage({ params, searchParams }: PageProps)
       className="bg-background text-foreground mx-auto flex min-h-screen w-full max-w-2xl flex-col px-6 pt-10 pb-16"
     >
       <TrackProductView plant_id={plant.id} plant_name={plant.name} inventory_type="plants" />
-      <PlantPageHeader knownPartner="" />
+      <PlantPageHeader knownPartner="" showShopNav />
       <ShopCatalogBar locale={locale} showBack />
       <ShopPlantDetail
         key={`${plant.id}:${initialSizeId ?? ""}:${initialVariantId ?? ""}`}

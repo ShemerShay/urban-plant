@@ -213,6 +213,7 @@ async function readCatalogSnapshot(plantIds: string[] | null): Promise<{
         currency, images, light, water, water_he, pet_friendly
       FROM plants
       WHERE catalog_published = true
+        AND admin_hidden = false
         AND inventory_type = 'plants'
         AND (${plantIds}::text[] IS NULL OR id = ANY(${plantIds}::text[]))
     ),

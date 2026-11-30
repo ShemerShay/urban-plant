@@ -967,6 +967,7 @@ async function main(): Promise<void> {
     await sql`DELETE FROM order_items WHERE order_id = ${orderId}::uuid`;
     await sql`DELETE FROM orders WHERE order_id = ${orderId}::uuid`;
     orderId = "";
+    await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${partnerLocationId}`;
     await sql`DELETE FROM partner_locations WHERE id = ${partnerLocationId}`;
     await sql`DELETE FROM partners WHERE id = ${partnerLocationId}`;
     partnerLocationId = "";
@@ -1056,7 +1057,8 @@ async function main(): Promise<void> {
       await sql`DELETE FROM orders WHERE order_id = ${orderId}::uuid`;
     }
     if (partnerLocationId) {
-      await sql`DELETE FROM partner_locations WHERE id = ${partnerLocationId}`;
+      await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${partnerLocationId}`;
+    await sql`DELETE FROM partner_locations WHERE id = ${partnerLocationId}`;
       await sql`DELETE FROM partners WHERE id = ${partnerLocationId}`;
     }
     if (offerId) await sql`DELETE FROM offers WHERE id = ${offerId}`;

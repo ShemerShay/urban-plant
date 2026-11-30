@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { isAdminRequest } from "@/lib/adminAuth";
-import { PotWriteError, createPot, potWriteHttp, readPots } from "@/lib/potStorage";
+import { PotInventoryChangeError, setPotCentralQuantity } from "@/lib/potInventoryStorage";
+import { PotWriteError, createPot, getPotById, parsePotQuantity, potWriteHttp, readPots } from "@/lib/potStorage";
 
 function unauthorized() {
   return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -30,15 +31,28 @@ export async function POST(request: NextRequest) {
       name: record.name,
       nameHe: record.nameHe ?? record.name_he,
       image: record.image,
+      ...(record.supplierPrice !== undefined || record.supplier_price !== undefined
+        ? { supplierPrice: record.supplierPrice ?? record.supplier_price }
+        : {}),
       ...(record.diameterCm !== undefined || record.diameter_cm !== undefined
         ? { diameterCm: record.diameterCm ?? record.diameter_cm }
         : {}),
     });
-    return NextResponse.json({ pot }, { status: 201 });
+    if (record.quantity !== undefined) {
+      await setPotCentralQuantity({
+        potId: pot.id,
+        quantity: parsePotQuantity(record.quantity),
+      });
+    }
+    const saved = (await getPotById(pot.id)) ?? pot;
+    return NextResponse.json({ pot: saved }, { status: 201 });
   } catch (error) {
     if (error instanceof PotWriteError) {
       const mapped = potWriteHttp(error);
       return NextResponse.json({ error: mapped.error }, { status: mapped.status });
+    }
+    if (error instanceof PotInventoryChangeError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
     const message = error instanceof Error ? error.message : "Could not create pot";
     return NextResponse.json({ error: message }, { status: 500 });

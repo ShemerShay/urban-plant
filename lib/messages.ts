@@ -569,10 +569,18 @@ const en = {
   "admin.plants.editAria": "Edit {name}",
   "admin.plants.deleteTitle": "Delete plant?",
   "admin.plants.deleteMessage":
-    "Deleting \"{name}\" permanently removes it. Offers that reference this plant may stop working. Are you sure you want to continue?",
+    "Remove \"{name}\" from catalog management? An active offer, POS assignment, open placement, unfinished payment, or catalog hold blocks removal. Orders and history stay.",
   "admin.plants.deleteConfirm": "Delete plant",
   "admin.plants.saveFailed": "Could not save plant",
   "admin.plants.deleteFailed": "Could not delete plant",
+  "admin.plants.deleteBlockedOffer": "This plant has an active offer and cannot be removed.",
+  "admin.plants.deleteBlockedPos": "This plant is assigned to a POS and cannot be removed.",
+  "admin.plants.deleteBlockedPayment":
+    "This plant has an unfinished payment and cannot be removed.",
+  "admin.plants.deleteBlockedPlacement":
+    "This plant has an open placement and cannot be removed.",
+  "admin.plants.deleteBlockedHold":
+    "This plant has an active catalog hold and cannot be removed.",
   "admin.plants.loadFailed": "Could not load plants",
   "admin.plants.loadNetworkError": "Network error while loading plants",
   "admin.plants.createFailed": "Could not create plant",
@@ -694,6 +702,51 @@ const en = {
   "admin.catalogShopQr.copyFailed": "Could not copy",
   "admin.catalogShopQr.aria": "QR code for the Cleaf shop",
   "shop.title": "Shop",
+  "shop.nav.open": "Open menu",
+  "shop.nav.close": "Close menu",
+  "shop.nav.shop": "Shop",
+  "shop.nav.about": "About Us",
+  "about.title": "Who We Are",
+  "about.subtitle": "Our Story",
+  "about.began.title": "How It All Began",
+  "about.began.p1":
+    "It all started with an idea to open a café that felt like a jungle. A place filled with plants, where every plant was not only part of the design and atmosphere but also available to buy. Somewhere you could sit down for a coffee, fall in love with a plant, and simply take it home.",
+  "about.began.p2":
+    "Then we thought, why limit this idea to just one café? Why not bring it to every café, restaurant, or business that wants to add a little greenery to its space?",
+  "about.began.p3":
+    "And that's how CLEAF was born. From a desire to create a world where, wherever you go, you can discover plants, enjoy them, and take one home if you find something you love.",
+  "about.what.title": "What We Do",
+  "about.what.p1": "CLEAF connects plants, people, and places.",
+  "about.what.p2":
+    "We partner with cafés and businesses, carefully selecting plants that suit the character of each space and making them an integral part of its design and atmosphere. We take care of plant selection, placement, and ongoing maintenance.",
+  "about.what.p3":
+    "But our plants are more than just part of the design — they're also for sale.",
+  "about.what.p4":
+    "Found a plant you love? Simply scan the QR code next to it, purchase it through your phone, and take it home, together with its pot.",
+  "about.what.p5":
+    "And for those who prefer to browse from home, we also have an online shop where you can explore our collection of plants and pots and order them directly to your doorstep.",
+  "about.what.p6":
+    "Our goal is to make buying plants simple, accessible, and spontaneous. Instead of making a special trip to a plant nursery, you can discover a plant you love on your way to coffee, a meeting, or simply as you go about your day.",
+  "about.why.title": "Why We Do It",
+  "about.why.p1":
+    "We believe plants shouldn't be something you look for only when you decide to redesign your home.",
+  "about.why.p2":
+    "They can be part of our everyday lives — in the cafés we visit, the places we work, the streets we walk along, and the homes we live in.",
+  "about.why.p3":
+    "We want to make cities greener, the places we love more inviting, and the way people discover and buy plants much more natural.",
+  "about.why.p4":
+    "The idea is that everyone benefits: businesses enjoy greenery that adds character to their spaces, customers get to discover and buy plants as part of their everyday lives, and we get to bring what we love to more and more places.",
+  "about.where.title": "Where We're Going",
+  "about.where.p1":
+    "Our vision is for CLEAF to become a global network of plants, people, and places.",
+  "about.where.p2":
+    "We want to reach as many businesses, cities, and countries as possible, creating a network of places where people can discover our plants, find something new, and take it home.",
+  "about.where.p3": "But to us, CLEAF is more than just a network of points of sale.",
+  "about.where.p4":
+    "We want to build an international community of plant lovers. A community connected through CLEAF, with a members' club, benefits, and shared experiences that allow people to feel part of something bigger — even when they're on the other side of the world.",
+  "about.where.p5":
+    "We're starting with the plants and places we love, with the ambition to create something that reaches far beyond the city where we began.",
+  "about.signature": "Plants, people, and places.",
   "shop.whatsapp": "Hi Cleaf — I have a question about a plant in the shop.",
   "shop.empty": "No plants are published yet.",
   "shop.unavailable": "Unavailable",
@@ -1375,10 +1428,15 @@ const he: { [K in keyof typeof en]: string } = {
   "admin.plants.editAria": "עריכת {name}",
   "admin.plants.deleteTitle": "למחוק צמח?",
   "admin.plants.deleteMessage":
-    "מחיקת \"{name}\" מסירה אותו לצמיתות. הצעות המפנות לצמח זה עלולות להפסיק לעבוד. להמשיך?",
+    "להסיר את \"{name}\" מניהול הקטלוג? הצעה פעילה, שיוך לקופה, הצבה פתוחה, תשלום שלא הושלם או שמירת מלאי פעילה מונעים הסרה. הזמנות והיסטוריה נשמרות.",
   "admin.plants.deleteConfirm": "מחיקת צמח",
   "admin.plants.saveFailed": "לא ניתן לשמור את הצמח",
   "admin.plants.deleteFailed": "לא ניתן למחוק את הצמח",
+  "admin.plants.deleteBlockedOffer": "לצמח הזה יש הצעה פעילה ולא ניתן להסיר אותו.",
+  "admin.plants.deleteBlockedPos": "הצמח הזה משויך לקופה ולא ניתן להסיר אותו.",
+  "admin.plants.deleteBlockedPayment": "לצמח הזה יש תשלום שלא הושלם ולא ניתן להסיר אותו.",
+  "admin.plants.deleteBlockedPlacement": "לצמח הזה יש הצבה פתוחה ולא ניתן להסיר אותו.",
+  "admin.plants.deleteBlockedHold": "לצמח הזה יש שמירת מלאי פעילה בקטלוג ולא ניתן להסיר אותו.",
   "admin.plants.loadFailed": "לא ניתן לטעון צמחים",
   "admin.plants.loadNetworkError": "שגיאת רשת בטעינת צמחים",
   "admin.plants.createFailed": "לא ניתן ליצור צמח",
@@ -1492,6 +1550,49 @@ const he: { [K in keyof typeof en]: string } = {
   "admin.catalogShopQr.copyFailed": "לא ניתן להעתיק",
   "admin.catalogShopQr.aria": "קוד QR לחנות Cleaf",
   "shop.title": "חנות",
+  "shop.nav.open": "פתיחת תפריט",
+  "shop.nav.close": "סגירת תפריט",
+  "shop.nav.shop": "חנות",
+  "shop.nav.about": "מי אנחנו",
+  "about.title": "מי אנחנו",
+  "about.subtitle": "הסיפור שלנו",
+  "about.began.title": "איך הכול התחיל",
+  "about.began.p1":
+    "הכול התחיל מרעיון לפתוח בית קפה שהוא כולו ג'ונגל. מקום מלא בצמחים, שבו כל צמח הוא לא רק חלק מהעיצוב והאווירה, אלא גם למכירה. מקום שאפשר לשבת בו לקפה, להתאהב בצמח ופשוט לקחת אותו הביתה.",
+  "about.began.p2":
+    "ואז חשבנו, למה להגביל את הרעיון הזה לבית קפה אחד? למה שלא נביא אותו לכל בית קפה, מסעדה או בית עסק שרוצה להכניס קצת ירוק למקום שלו?",
+  "about.began.p3":
+    "וככה נולד CLEAF. מתוך הרצון ליצור מציאות שבה בכל מקום שאליו תלכו תוכלו לפגוש צמחים, ליהנות מהם, ואם תאהבו אחד במיוחד — גם לקחת אותו הביתה.",
+  "about.what.title": "מה אנחנו עושים",
+  "about.what.p1": "CLEAF מחברת בין צמחים, אנשים ומקומות.",
+  "about.what.p2":
+    "אנחנו משתפים פעולה עם בתי קפה ובתי עסק, בוחרים צמחים שמתאימים לאופי של כל מקום ומשלבים אותם כחלק בלתי נפרד מהעיצוב ומהאווירה שלו. אנחנו דואגים לבחירת הצמחים, להצבה שלהם ולתחזוקה השוטפת.",
+  "about.what.p3": "אבל הצמחים שלנו הם לא רק חלק מהעיצוב — הם גם למכירה.",
+  "about.what.p4":
+    "ראיתם צמח שאהבתם? פשוט סורקים את קוד ה־QR שמופיע לידו, רוכשים דרך הטלפון ולוקחים אותו הביתה, יחד עם הכד שלו.",
+  "about.what.p5":
+    "ובשביל מי שמעדיף לבחור מהבית, יש לנו גם חנות אונליין, שבה אפשר יהיה לגלות את קולקציית הצמחים והכדים שלנו ולהזמין אותם ישירות עד הבית.",
+  "about.what.p6":
+    "המטרה היא להפוך את קניית הצמחים למשהו פשוט, נגיש וספונטני. לא עוד נסיעה מיוחדת למשתלה, אלא הזדמנות להיתקל בצמח שאוהבים בדרך לקפה, לפגישה או במהלך היום.",
+  "about.why.title": "למה אנחנו עושים את זה",
+  "about.why.p1":
+    "אנחנו מאמינים שצמחים לא צריכים להיות משהו שמחפשים רק כשמחליטים לעצב מחדש את הבית.",
+  "about.why.p2":
+    "הם יכולים להיות חלק מהחיים שלנו — בבתי הקפה שאנחנו יושבים בהם, במקומות שאנחנו עובדים בהם, ברחובות שאנחנו מסתובבים בהם ובבתים שלנו.",
+  "about.why.p3":
+    "אנחנו רוצים להפוך את העיר לירוקה יותר, את המקומות שאנחנו אוהבים לנעימים יותר ואת הדרך שבה אנשים מגלים וקונים צמחים לטבעית הרבה יותר.",
+  "about.why.p4":
+    "הרעיון הוא שכולם מרוויחים: בתי העסק נהנים מצמחייה שמוסיפה אופי למקום, הלקוחות נהנים מהאפשרות לגלות ולקנות צמחים כחלק מהיומיום שלהם, ואנחנו זוכים להביא את מה שאנחנו אוהבים לעוד ועוד מקומות.",
+  "about.where.title": "לאן אנחנו רוצים להגיע",
+  "about.where.p1": "החזון שלנו הוא ש־CLEAF תהפוך לרשת גלובלית של צמחים, אנשים ומקומות.",
+  "about.where.p2":
+    "אנחנו רוצים להגיע לכמה שיותר בתי עסק, ערים ומדינות, וליצור רשת של מקומות שבהם אפשר לפגוש את הצמחים שלנו, לגלות משהו חדש ולקחת אותו הביתה.",
+  "about.where.p3": "אבל מבחינתנו, CLEAF היא לא רק רשת של נקודות מכירה.",
+  "about.where.p4":
+    "אנחנו רוצים לבנות קהילה בינלאומית של אנשים שאוהבים צמחים. קהילה שתהיה מחוברת דרך CLEAF, עם מועדון חברים, הטבות וחוויות משותפות, ותאפשר לאנשים להרגיש חלק ממשהו גדול יותר — גם כשהם נמצאים בצד השני של העולם.",
+  "about.where.p5":
+    "אנחנו מתחילים בצמחים ובמקומות שאנחנו אוהבים, עם שאיפה ליצור משהו שיגיע להרבה מעבר לעיר שבה התחלנו.",
+  "about.signature": "צמחים, אנשים ומקומות.",
   "shop.whatsapp": "שלום Cleaf — יש לי שאלה לגבי צמח בחנות.",
   "shop.empty": "עדיין אין צמחים שפורסמו.",
   "shop.unavailable": "לא זמין",

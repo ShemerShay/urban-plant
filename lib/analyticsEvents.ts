@@ -36,6 +36,8 @@ export type AnalyticsCommerceProps = {
   order_id?: string;
   channel?: "catalog" | "partner";
   currency?: "ILS";
+  /** Set on staff `pos_scan` events. Customer scans omit it. */
+  is_internal?: true;
 };
 
 export type AnalyticsCaptureOptions = {
@@ -67,11 +69,15 @@ function sessionKey(event: string, id: string): string {
 /** Drop empty/undefined values so PostHog only gets trustworthy fields. */
 export function cleanAnalyticsProps(
   props: AnalyticsCommerceProps,
-): Record<string, string | number> {
-  const out: Record<string, string | number> = {};
+): Record<string, string | number | boolean> {
+  const out: Record<string, string | number | boolean> = {};
   for (const [key, value] of Object.entries(props)) {
     if (value === undefined || value === null || value === "") continue;
     if (typeof value === "number" && !Number.isFinite(value)) continue;
+    if (typeof value === "boolean") {
+      if (value) out[key] = true;
+      continue;
+    }
     out[key] = value;
   }
   return out;

@@ -142,6 +142,7 @@ export async function readPlants(filter?: {
           care_instructions, created_at, inventory_type, catalog_published
         FROM plants
         WHERE inventory_type = ${filter.inventoryType}
+          AND admin_hidden = false
         ORDER BY name ASC
       `
     : await sql`
@@ -151,6 +152,7 @@ export async function readPlants(filter?: {
           supplier_name, location, pet_friendly,
           care_instructions, created_at, inventory_type, catalog_published
         FROM plants
+        WHERE admin_hidden = false
         ORDER BY name ASC
       `;
   const plants = (rows as PlantRow[]).map(mapPlantRow);
@@ -174,6 +176,7 @@ export async function getPlantByIdAsync(id: string): Promise<PlantProduct | unde
       care_instructions, created_at, inventory_type, catalog_published
     FROM plants
     WHERE id = ${trimmed}
+      AND admin_hidden = false
     LIMIT 1
   `;
   const row = (rows as PlantRow[])[0];
@@ -283,15 +286,42 @@ export async function updatePlant(
   return mapPlantRow(row);
 }
 
+export const PLANT_ACTIVE_OFFER =
+  "This plant has an active offer and cannot be removed";
+export const PLANT_ASSIGNED_TO_POS =
+  "This plant is assigned to a POS and cannot be removed";
+export const PLANT_UNFINISHED_PAYMENT =
+  "This plant has an unfinished payment and cannot be removed";
+export const PLANT_OPEN_PLACEMENT =
+  "This plant has an open placement and cannot be removed";
+export const PLANT_ACTIVE_HOLD =
+  "This plant has an active catalog hold and cannot be removed";
+
+export class PlantRemovalError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PlantRemovalError";
+  }
+}
+
 export async function deletePlant(id: string): Promise<boolean> {
   const trimmed = id.trim();
   if (!trimmed) return false;
   const rows = await sql`
-    DELETE FROM plants
-    WHERE id = ${trimmed}
-    RETURNING id
+    SELECT remove_plant_from_admin(${trimmed}) AS result
   `;
-  const deleted = (rows as { id: string }[]).length > 0;
-  if (deleted) await revalidateCatalogShopCache();
-  return deleted;
+  const raw = (rows as { result: unknown }[])[0]?.result;
+  const result =
+    typeof raw === "string"
+      ? (JSON.parse(raw) as { action?: string })
+      : (raw as { action?: string } | null);
+  const action = result?.action;
+  if (!action || action === "missing") return false;
+  if (action === "active_offer") throw new PlantRemovalError(PLANT_ACTIVE_OFFER);
+  if (action === "pos") throw new PlantRemovalError(PLANT_ASSIGNED_TO_POS);
+  if (action === "payment") throw new PlantRemovalError(PLANT_UNFINISHED_PAYMENT);
+  if (action === "placement") throw new PlantRemovalError(PLANT_OPEN_PLACEMENT);
+  if (action === "hold") throw new PlantRemovalError(PLANT_ACTIVE_HOLD);
+  await revalidateCatalogShopCache();
+  return true;
 }

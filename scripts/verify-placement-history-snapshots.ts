@@ -996,7 +996,9 @@ async function main(): Promise<void> {
       await deletePot(extraPotId);
     }
     await fixture.cleanup();
+    await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${otherLocationId}`;
     await sql`DELETE FROM partner_locations WHERE id = ${otherLocationId}`;
+    await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${locationId}`;
     await sql`DELETE FROM partner_locations WHERE id = ${locationId}`;
     await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partnerId}`;
     await sql`DELETE FROM partners WHERE id = ${partnerId}`;

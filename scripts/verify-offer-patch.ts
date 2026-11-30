@@ -310,6 +310,9 @@ async function main(): Promise<void> {
     if (plantId) await deletePlant(plantId).catch(() => undefined);
     if (flowerId) await deletePlant(flowerId).catch(() => undefined);
     if (locationIds.length > 0) {
+      await sql`
+        DELETE FROM offer_availabilities WHERE partner_location_id = ANY(${locationIds}::text[])
+      `.catch(() => undefined);
       await sql`DELETE FROM partner_locations WHERE id = ANY(${locationIds}::text[])`.catch(
         () => undefined,
       );

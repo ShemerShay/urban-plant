@@ -3,11 +3,10 @@
 import Link from "next/link";
 
 import { useLocale } from "@/components/locale/LocaleProvider";
+import { PUBLIC_INSTAGRAM_URL } from "@/lib/publicContact";
 import { t } from "@/lib/messages";
 import { buildWhatsAppChatUrl } from "@/lib/whatsappContact";
 import { routes } from "@/lib/routes";
-
-const URBAN_PLANT_INSTAGRAM_URL = "https://www.instagram.com/urbanplant__/";
 
 function IconWhatsApp({ className }: { className?: string }) {
   return (
@@ -68,7 +67,7 @@ export function PlantPageContactLink({ whatsAppMessage }: PlantPageContactLinkPr
   return (
     <div className="mt-14 flex w-full shrink-0 items-center justify-center px-1">
            <a
-        href={URBAN_PLANT_INSTAGRAM_URL}
+        href={PUBLIC_INSTAGRAM_URL}
         target="_blank"
         rel="noopener noreferrer"
         aria-label={t(locale, "plant.contact.instagram")}

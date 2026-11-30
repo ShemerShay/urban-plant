@@ -68,6 +68,8 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
   const [nameHe, setNameHe] = useState("");
   const [diameter, setDiameter] = useState("");
   const [image, setImage] = useState("");
+  const [supplierCost, setSupplierCost] = useState("");
+  const [quantity, setQuantity] = useState("0");
   const [createError, setCreateError] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
 
@@ -116,6 +118,11 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
       setCreateError(t(locale, "admin.pots.invalidDiameter"));
       return;
     }
+    const nextQuantity = Number(quantity);
+    if (!Number.isInteger(nextQuantity) || nextQuantity < 0) {
+      setCreateError(t(locale, "admin.pots.createFailed"));
+      return;
+    }
     setIsCreating(true);
     setCreateError(null);
     try {
@@ -127,6 +134,8 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
           nameHe: nameHe.trim() || null,
           image: image.trim() || null,
           diameterCm: parsedDiameter.value,
+          supplierPrice: supplierCost.trim() ? Number(supplierCost) : null,
+          quantity: nextQuantity,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as ApiResponse;
@@ -138,6 +147,8 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
       setNameHe("");
       setDiameter("");
       setImage("");
+      setSupplierCost("");
+      setQuantity("0");
       await loadPots();
     } catch {
       setCreateError(t(locale, "common.networkError"));
@@ -255,6 +266,24 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
           onChange={(urls) => setImage(urls[urls.length - 1] ?? "")}
           plantName={name || t(locale, "admin.pots.title")}
         />
+        <label className="block">
+          <span className={labelClassName}>{t(locale, "admin.pots.supplierCost")}</span>
+          <input
+            className={inputClassName}
+            inputMode="decimal"
+            value={supplierCost}
+            onChange={(e) => setSupplierCost(e.target.value)}
+          />
+        </label>
+        <label className="block">
+          <span className={labelClassName}>{t(locale, "admin.pots.quantity")}</span>
+          <input
+            className={inputClassName}
+            inputMode="numeric"
+            value={quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+        </label>
         {createError ? <p className="text-sm text-red-700">{createError}</p> : null}
         <button
           type="submit"
