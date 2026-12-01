@@ -423,6 +423,19 @@ function readCatalogConfiguration(rows: CatalogConfigurationRow[]): {
   return { labelsByPlant, sizesByPlant: byPlant };
 }
 
+/** Available plants stay in their current order. Unavailable plants follow, also in their current order. */
+export function sortCatalogShopCardsByAvailability(
+  cards: CatalogShopCard[],
+): CatalogShopCard[] {
+  return cards
+    .map((card, index) => ({ card, index }))
+    .sort(
+      (a, b) =>
+        Number(a.card.unavailable) - Number(b.card.unavailable) || a.index - b.index,
+    )
+    .map((entry) => entry.card);
+}
+
 function plantIsUnavailable(sizes: CatalogShopSize[]): boolean {
   if (sizes.length === 0) return true;
   return sizes.every((size) => size.quantity <= 0);

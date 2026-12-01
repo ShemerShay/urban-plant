@@ -3,7 +3,7 @@ import { PlantPageHeader } from "@/components/plant/PlantPageHeader";
 import { ShopCatalogBar } from "@/components/shop/ShopCatalogBar";
 import { ShopCatalogGrid } from "@/components/shop/ShopCatalogGrid";
 import { ShopPaymentReturnNotice } from "@/components/shop/ShopPaymentReturnNotice";
-import { readCatalogShopCards } from "@/lib/catalogShop";
+import { readCatalogShopCards, sortCatalogShopCardsByAvailability } from "@/lib/catalogShop";
 import { getLocale } from "@/lib/getLocale";
 import { t } from "@/lib/messages";
 
@@ -42,7 +42,7 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
         resume={readParam(sp.resume)}
       />
       <h1 className="sr-only">{t(locale, "shop.title")}</h1>
-      <ShopCatalogGrid plants={plants} locale={locale} />
+      <ShopCatalogGrid plants={sortCatalogShopCardsByAvailability(plants)} locale={locale} />
       <PlantPageContactLink whatsAppMessage={t(locale, "shop.whatsapp")} />
     </main>
   );

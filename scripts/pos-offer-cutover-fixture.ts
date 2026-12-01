@@ -59,9 +59,10 @@ export async function createPosCutoverFixture(input: {
   );
   if (!parsed.ok) throw new Error(parsed.error);
 
-  const { createPlant, deletePlant } = await import("../lib/plantStorage");
+  const { createPlant } = await import("../lib/plantStorage");
   const { createPlantVariant } = await import("../lib/plantVariantStorage");
-  const { createPot, deletePot, updatePot } = await import("../lib/potStorage");
+  const { createPot, updatePot } = await import("../lib/potStorage");
+  const { removeDevFixtureResidue } = await import("./dev-fixture-residue.ts");
   const { setPotCentralQuantity } = await import("../lib/potInventoryStorage");
   const { createSellableVariant } = await import("../lib/sellableVariantStorage");
   const { createOrReusePlantOffer } = await import("../lib/offerStorage");
@@ -199,35 +200,16 @@ export async function createPosCutoverFixture(input: {
   return {
     ...fixture,
     cleanup: async () => {
-      const offerIds = [
-        fixture.offerS,
-        fixture.offerS2,
-        fixture.offerS3,
-        fixture.offerL,
-        fixture.offerL2,
-        fixture.offerPot,
-        fixture.offerPot2,
-        fixture.offerPotB,
-        fixture.offerLegacy,
-        fixture.offerFlower,
-      ];
-      await sql`DELETE FROM offer_availabilities WHERE offer_id = ANY(${offerIds})`;
-      await sql`DELETE FROM offers WHERE id = ANY(${offerIds})`;
-      await sql`
-        DELETE FROM sellable_variants
-        WHERE id IN (
-          ${fixture.sellableS}::uuid,
-          ${fixture.sellableSPot}::uuid,
-          ${fixture.sellableSPotB}::uuid,
-          ${fixture.sellableL}::uuid
-        )
-      `;
-      await deletePot(fixture.potId);
-      await deletePot(fixture.potBId);
-      await sql`DELETE FROM inventory_history WHERE variant_id IN (${fixture.variantS}::uuid, ${fixture.variantL}::uuid)`;
-      await sql`DELETE FROM inventory WHERE variant_id IN (${fixture.variantS}::uuid, ${fixture.variantL}::uuid)`;
-      await sql`DELETE FROM plant_variants WHERE id IN (${fixture.variantS}::uuid, ${fixture.variantL}::uuid)`;
-      await deletePlant(fixture.plantId);
+      try {
+        await removeDevFixtureResidue(sql, {
+          plantPrefixes: [tag],
+          potPrefixes: [tag],
+          offerIdPrefixes: [`occ-flower-${tag}`, `occ-legacy-${tag}`],
+        });
+      } catch (cleanupError) {
+        console.error(`pos-offer-cutover-fixture cleanup FAILED (${tag})`, cleanupError);
+        throw cleanupError;
+      }
     },
   };
 }

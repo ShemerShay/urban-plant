@@ -373,7 +373,15 @@ async function queryOffers(filter?: {
     LEFT JOIN pots pot ON pot.id = sv.pot_id
     WHERE (${inventoryType}::text IS NULL OR product.inventory_type = ${inventoryType})
       AND (${id}::text IS NULL OR o.id = ${id})
-      AND (${excludeHidden}::boolean = false OR o.admin_hidden = false)
+      AND (
+        ${excludeHidden}::boolean = false
+        OR (
+          o.admin_hidden = false
+          AND product.id IS NOT NULL
+          AND product.admin_hidden = false
+          AND (variant_plant.id IS NULL OR variant_plant.admin_hidden = false)
+        )
+      )
     ORDER BY o.created_at ASC
   `;
   return (rows as OfferRow[]).map(mapOfferRow);

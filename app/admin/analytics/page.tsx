@@ -3,6 +3,7 @@ import { parseAnalyticsFilterState } from "@/lib/analytics/analyticsQuery";
 import { loadBusinessAnalytics } from "@/lib/analytics/businessAnalytics";
 import { getLocale } from "@/lib/getLocale";
 import { readPartners } from "@/lib/partnerStorage";
+import { readPots } from "@/lib/potStorage";
 
 interface AdminAnalyticsPageProps {
   searchParams: Promise<{
@@ -11,6 +12,7 @@ interface AdminAnalyticsPageProps {
     from?: string | string[];
     to?: string | string[];
     partner?: string | string[];
+    pot?: string | string[];
     area?: string | string[];
   }>;
 }
@@ -22,23 +24,44 @@ function firstParam(v: string | string[] | undefined): string | undefined {
 }
 
 export default async function AdminAnalyticsPage({ searchParams }: AdminAnalyticsPageProps) {
-  const [sp, locale, partners] = await Promise.all([searchParams, getLocale(), readPartners()]);
+  const [sp, locale, partners, pots] = await Promise.all([
+    searchParams,
+    getLocale(),
+    readPartners(),
+    readPots(),
+  ]);
   const requestedPartner = firstParam(sp.partner)?.trim() ?? "";
   const selectedPartner = partners.find((partner) => partner.id === requestedPartner) ?? null;
-  const filters = parseAnalyticsFilterState({
+  const requested = parseAnalyticsFilterState({
     inventoryType: firstParam(sp.inventoryType),
     date: firstParam(sp.date),
     from: firstParam(sp.from),
     to: firstParam(sp.to),
     partner: selectedPartner?.id,
+    pot: firstParam(sp.pot),
     area: firstParam(sp.area),
   });
+  const filters = {
+    ...requested,
+    pot:
+      requested.pot === "all" ||
+      requested.pot === "none" ||
+      pots.some((pot) => pot.id === requested.pot)
+        ? requested.pot
+        : "all",
+  };
   const data = await loadBusinessAnalytics(filters);
   return (
     <AdminAnalyticsDashboard
       data={data}
       locale={locale}
       partners={partners.map((partner) => ({ id: partner.id, name: partner.name }))}
+      pots={pots.map((pot) => ({
+        id: pot.id,
+        name: pot.name,
+        ...(pot.nameHe ? { nameHe: pot.nameHe } : {}),
+        ...(pot.diameterCm != null ? { diameterCm: pot.diameterCm } : {}),
+      }))}
     />
   );
 }

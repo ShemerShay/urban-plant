@@ -80,6 +80,7 @@ function assertShopWiring(): void {
 
   const shopPage = read("app/shop/(browse)/page.tsx");
   assert.match(shopPage, /readCatalogShopCards/);
+  assert.match(shopPage, /sortCatalogShopCardsByAvailability/);
   assert.match(shopPage, /max-w-5xl/);
   assert.match(shopPage, /ShopCatalogBar/);
   const catalogBar = read("components/shop/ShopCatalogBar.tsx");
@@ -457,17 +458,33 @@ async function main(): Promise<void> {
   await import("./stub-server-only.mjs");
   const { loadEnvLocal } = await import("./load-env-local.mjs");
   await loadEnvLocal();
+  const host = new URL(process.env.DATABASE_URL ?? "").hostname;
+  if (host.includes("twilight-truth")) {
+    throw new Error("Refusing to verify against production");
+  }
 
   const { sql } = await import("../lib/db");
-  const { createPlant, deletePlant, getPlantByIdAsync, updatePlant } = await import(
-    "../lib/plantStorage"
-  );
+  const { removeDevFixtureResidue } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    plantPrefixes: ["catalog-shop-verify-"],
+    potPrefixes: ["catalog-shop-verify-"],
+  });
+  const { createPlant, getPlantByIdAsync, updatePlant } = await import("../lib/plantStorage");
   const { PlantVariantWriteError, createPlantVariant, updatePlantVariant } = await import(
     "../lib/plantVariantStorage"
   );
   const { applyInventoryDelta } = await import("../lib/inventoryStorage");
-  const { firstStoredPlantImage, readCatalogShopCards, readCatalogShopDetail } = await import(
-    "../lib/catalogShop"
+  const { firstStoredPlantImage, readCatalogShopCards, readCatalogShopDetail, sortCatalogShopCardsByAvailability } =
+    await import("../lib/catalogShop");
+  const sortedShop = sortCatalogShopCardsByAvailability([
+    { id: "sold-first", unavailable: true },
+    { id: "available-a", unavailable: false },
+    { id: "sold-second", unavailable: true },
+    { id: "available-b", unavailable: false },
+  ] as Awaited<ReturnType<typeof readCatalogShopCards>>);
+  assert.deepEqual(
+    sortedShop.map((card) => card.id),
+    ["available-a", "available-b", "sold-first", "sold-second"],
   );
   assert.equal(
     firstStoredPlantImage([
@@ -501,9 +518,6 @@ async function main(): Promise<void> {
 
   const tag = `catalog-shop-verify-${randomUUID().slice(0, 8)}`;
   const testPlantId = randomUUID();
-  const variantIds: string[] = [];
-  const sellableIds: string[] = [];
-  const potIds: string[] = [];
 
   async function seedNoPotOffer(plantSizeId: string, price: number): Promise<void> {
     const variant = await createSellableVariant({
@@ -511,7 +525,6 @@ async function main(): Promise<void> {
       plantSizeId,
       potId: null,
     });
-    sellableIds.push(variant.sellableVariantId);
     await createOrReusePlantOffer({
       sellableVariantId: variant.sellableVariantId,
       consumerPrice: price,
@@ -520,25 +533,10 @@ async function main(): Promise<void> {
   }
 
   async function cleanup(): Promise<void> {
-    if (sellableIds.length > 0) {
-      await sql`
-        DELETE FROM offer_availabilities
-        WHERE offer_id IN (
-          SELECT id FROM offers WHERE sellable_variant_id = ANY(${sellableIds}::uuid[])
-        )
-      `;
-      await sql`DELETE FROM offers WHERE sellable_variant_id = ANY(${sellableIds}::uuid[])`;
-      await sql`DELETE FROM sellable_variants WHERE id = ANY(${sellableIds}::uuid[])`;
-    }
-    if (variantIds.length > 0) {
-      await sql`DELETE FROM inventory_history WHERE variant_id = ANY(${variantIds}::uuid[])`;
-      await sql`DELETE FROM inventory WHERE variant_id = ANY(${variantIds}::uuid[])`;
-      await sql`DELETE FROM plant_variants WHERE id = ANY(${variantIds}::uuid[])`;
-    }
-    await deletePlant(testPlantId);
-    if (potIds.length > 0) {
-      await sql`DELETE FROM pots WHERE id = ANY(${potIds}::uuid[])`;
-    }
+    await removeDevFixtureResidue(sql, {
+      plantPrefixes: [tag],
+      potPrefixes: [tag],
+    });
   }
 
   try {
@@ -582,7 +580,6 @@ async function main(): Promise<void> {
       sizeLabel: "S",
       nurseryPotDiameterCm: 12,
     });
-    variantIds.push(small.id);
     const pricedWithoutOffer = (await readCatalogShopCards()).find((card) => card.id === testPlantId);
     assert.ok(pricedWithoutOffer);
     assert.equal(pricedWithoutOffer.sizes.length, 0);
@@ -627,7 +624,6 @@ async function main(): Promise<void> {
     `;
     const bare = (legacyBare as { id: string }[])[0];
     assert.ok(bare);
-    variantIds.push(bare.id);
     const stillOne = await readCatalogShopDetail(testPlantId);
     assert.ok(stillOne);
     assert.equal(stillOne.sizes.length, 1);
@@ -674,7 +670,6 @@ async function main(): Promise<void> {
     `;
     const extra = (legacyXl as { id: string }[])[0];
     assert.ok(extra);
-    variantIds.push(medium.id, large.id, extra.id);
     await seedNoPotOffer(large.id, 70);
     await applyInventoryDelta({ variantId: medium.id, delta: 2, note: `${tag} receive` });
 
@@ -685,7 +680,6 @@ async function main(): Promise<void> {
 
     const clay = await createPot({ name: `${tag} clay`, nameHe: "חימר", image: sourcePlant.images[0] });
     const stone = await createPot({ name: `${tag} stone` });
-    potIds.push(clay.id, stone.id);
 
     const cardWithPots = (await readCatalogShopCards()).find((card) => card.id === testPlantId);
     assert.ok(cardWithPots);
@@ -712,7 +706,6 @@ async function main(): Promise<void> {
       plantSizeId: medium.id,
       potId: clay.id,
     });
-    sellableIds.push(claySellable.sellableVariantId);
     const clayOffer = await createOrReusePlantOffer({
       sellableVariantId: claySellable.sellableVariantId,
       consumerPrice: 110,
@@ -729,7 +722,6 @@ async function main(): Promise<void> {
       plantSizeId: medium.id,
       potId: stone.id,
     });
-    sellableIds.push(stoneSellable.sellableVariantId);
     const stoneOffer = await createOrReusePlantOffer({
       sellableVariantId: stoneSellable.sellableVariantId,
       consumerPrice: 80,
@@ -825,7 +817,12 @@ async function main(): Promise<void> {
     );
     assert.equal(await readCatalogShopDetail(testPlantId), null);
   } finally {
-    await cleanup();
+    try {
+      await cleanup();
+    } catch (cleanupError) {
+      console.error("verify-catalog-shop cleanup FAILED", cleanupError);
+      throw cleanupError;
+    }
   }
 
   console.log("verify-catalog-shop: ok");

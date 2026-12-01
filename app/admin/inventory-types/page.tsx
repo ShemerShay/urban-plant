@@ -3,7 +3,10 @@ import Link from "next/link";
 import { AdminCatalogShopQr } from "@/components/admin/AdminCatalogShopQr";
 import { getLocale } from "@/lib/getLocale";
 import { t } from "@/lib/messages";
-import { publicCatalogShopUrl, routes } from "@/lib/routes";
+import { routes } from "@/lib/routes";
+
+/** Printed general catalog QR on this page only — do not reuse for POS. */
+const CATALOG_SHOP_QR_URL = "http://cleaf.co.il/";
 
 const INVENTORY_TYPE_SECTIONS = [
   {
@@ -43,7 +46,7 @@ export default async function AdminInventoryTypesPage() {
         {t(locale, "admin.inventoryTypes.intro")}
       </p>
 
-      <AdminCatalogShopQr locale={locale} shopUrl={publicCatalogShopUrl()} />
+      <AdminCatalogShopQr locale={locale} shopUrl={CATALOG_SHOP_QR_URL} />
 
       <ul className="space-y-3">
         {INVENTORY_TYPE_SECTIONS.map((section) => (

@@ -28,8 +28,27 @@ export type AnalyticsFilterState = {
   dateFilter: DateFilterValue;
   /** `partners.id`. Null is Urban Plant scope. */
   partnerId: string | null;
+  /**
+   * `all` keeps every sale. `none` is a stored pot id of null.
+   * Any other value is `pots.id`.
+   */
+  pot: string;
   area: AnalyticsArea;
 };
+
+const ANALYTICS_POT_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const DEFAULT_ANALYTICS_POT = "all";
+
+/** `all`, `none`, or a pot uuid. Anything else is every pot. */
+export function parseAnalyticsPot(raw: string | undefined | null): string {
+  const value = (raw ?? "").trim();
+  if (!value || value === DEFAULT_ANALYTICS_POT) return DEFAULT_ANALYTICS_POT;
+  if (value === "none") return "none";
+  if (ANALYTICS_POT_UUID.test(value)) return value;
+  return DEFAULT_ANALYTICS_POT;
+}
 
 export function parseAnalyticsArea(raw: string | undefined | null): AnalyticsArea {
   const value = (raw ?? "").trim();
@@ -76,6 +95,7 @@ export function parseAnalyticsFilterState(
     from?: string | undefined;
     to?: string | undefined;
     partner?: string | undefined;
+    pot?: string | undefined;
     area?: string | undefined;
   },
   now: Date = new Date(),
@@ -84,6 +104,7 @@ export function parseAnalyticsFilterState(
     inventoryType: parseAnalyticsInventoryType(input.inventoryType),
     dateFilter: parseAnalyticsDateFilter(input, now),
     partnerId: parseAnalyticsPartnerId(input.partner),
+    pot: parseAnalyticsPot(input.pot),
     area: parseAnalyticsArea(input.area),
   };
 }
@@ -100,6 +121,7 @@ export function analyticsQueryUrl(state: AnalyticsFilterState): string {
     params.set("date", state.dateFilter.presetId);
   }
   if (state.partnerId) params.set("partner", state.partnerId);
+  if (state.pot !== DEFAULT_ANALYTICS_POT) params.set("pot", state.pot);
   if (state.area !== DEFAULT_ANALYTICS_AREA) params.set("area", state.area);
   return routes.admin.analyticsWithQuery(params.toString());
 }

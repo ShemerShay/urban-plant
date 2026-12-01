@@ -79,6 +79,12 @@ async function main(): Promise<void> {
   }
 
   const { sql } = await import("../lib/db");
+  const { removeDevFixtureResidue } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    plantPrefixes: ["s6-"],
+    potPrefixes: ["s6-"],
+    offerIdPrefixes: ["occ-flower-s6-", "occ-legacy-s6-"],
+  });
   const { isPlantPosEligibleOffer, offerAvailableAtPartnerLocation } = await import(
     "../lib/offerTypes"
   );

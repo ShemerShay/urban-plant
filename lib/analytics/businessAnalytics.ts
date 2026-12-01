@@ -8,7 +8,9 @@ import {
   type NeonPurchaseAnalytics,
   type OrderTimePoint,
   type PartnerPurchaseCount,
+  type PotPerformance,
 } from "@/lib/analytics/neonPurchases";
+import { sql } from "@/lib/db";
 import type { AnalyticsArea } from "@/lib/analytics/analyticsQuery";
 import { ANALYTICS_EVENTS } from "@/lib/analyticsEvents";
 import {
@@ -45,6 +47,7 @@ export type BusinessAnalyticsSnapshot = {
   inventoryType: AnalyticsInventoryFilter;
   dateFilter: DateFilterValue;
   partnerId: string | null;
+  pot: string;
   area: AnalyticsArea;
   totalScans: number | null;
   uniqueScanners: number | null;
@@ -81,6 +84,9 @@ export type BusinessAnalyticsSnapshot = {
   purchasesByPartner: PartnerPurchaseCount[];
   purchasesByLocation: AnalyticsNamedCount[];
   ordersOverTime: OrderTimePoint[];
+  potPerformance: PotPerformance[];
+  /** Placement windows exceeded the scan-attribution cap, so scan counts were left blank. */
+  potScansLimited: boolean;
   scansByPocket: AnalyticsNamedCount[];
   posthogError: string | null;
   neonError: string | null;
@@ -296,6 +302,7 @@ function neonMetrics(
   | "purchasesByPartner"
   | "purchasesByLocation"
   | "ordersOverTime"
+  | "potPerformance"
 > {
   if (!data) {
     return {
@@ -317,6 +324,7 @@ function neonMetrics(
       purchasesByPartner: [],
       purchasesByLocation: [],
       ordersOverTime: [],
+      potPerformance: [],
     };
   }
   return {
@@ -338,6 +346,7 @@ function neonMetrics(
     purchasesByPartner: data.byPartner,
     purchasesByLocation: data.byLocation,
     ordersOverTime: data.ordersOverTime,
+    potPerformance: data.pots,
   };
 }
 
@@ -350,6 +359,7 @@ function emptySnapshot(
     inventoryType: filters.inventoryType,
     dateFilter: filters.dateFilter,
     partnerId: filters.partnerId,
+    pot: filters.pot,
     area: filters.area,
     totalScans: null,
     uniqueScanners: null,
@@ -384,6 +394,8 @@ function emptySnapshot(
     purchasesByPartner: [],
     purchasesByLocation: [],
     ordersOverTime: [],
+    potPerformance: [],
+    potScansLimited: false,
     scansByPocket: [],
     posthogError: errors.posthogError,
     neonError: errors.neonError,
@@ -477,6 +489,7 @@ async function loadBusinessAnalyticsInner(
     endExclusive: bounds.endExclusive,
     inventoryType: filters.inventoryType,
     partnerId: filters.partnerId,
+    pot: filters.pot,
   })
     .then((data) => ({ ok: true as const, data }))
     .catch((err: unknown) => ({
@@ -587,16 +600,24 @@ async function loadBusinessAnalyticsInner(
     (locationsResult.ok ? locationsResult.rows : []).map((row) => [row.locationId, row]),
   );
 
+  const potScans =
+    filters.pot === "all"
+      ? { predicate: "1 = 1", limited: false }
+      : await loadPotScanPredicate(filters, bounds);
+  const potScanPredicate = potScans.predicate;
+
   /** Overall consumes KPI conversion only; Logistics consumes the full PostHog suite. */
-  const needKpis = true;
-  const needSeries = filters.area === "logistics";
-  const needBreakdowns = filters.area === "logistics";
-  const needFunnel = filters.area === "logistics";
+  const needKpis = !potScans.limited;
+  const needSeries = filters.area === "logistics" && !potScans.limited;
+  const needBreakdowns = filters.area === "logistics" && !potScans.limited;
+  const needFunnel = filters.area === "logistics" && !potScans.limited;
   const needVisitors =
     filters.area === "logistics" &&
     filters.inventoryType !== "flowers" &&
-    filters.partnerId == null;
-  const needCatalogFunnel = filters.area === "logistics" && filters.partnerId == null;
+    filters.partnerId == null &&
+    filters.pot === "all";
+  const needCatalogFunnel =
+    filters.area === "logistics" && filters.partnerId == null && filters.pot === "all";
 
   // Scan-level: a pos_scan converts if a purchase_completed exists in the same
   // $session_id + pos_spot_id with timestamp >= the scan.
@@ -618,6 +639,7 @@ FROM (
     AND ${customerScope}
     AND ${inventoryPredicate}
     AND ${locationPredicate}
+    AND ${potScanPredicate}
     AND event IN ('${scan}', '${purchase}')
 )
 WHERE event = '${scan}'
@@ -632,6 +654,7 @@ WHERE ${timeFilter}
   AND ${customerScope}
   AND ${inventoryPredicate}
   AND ${locationPredicate}
+  AND ${potScanPredicate}
   AND event = '${scan}'
 GROUP BY period
 ORDER BY period ASC
@@ -657,6 +680,7 @@ WHERE ${timeFilter}
   AND ${customerScope}
   AND ${inventoryPredicate}
   AND ${locationPredicate}
+  AND ${potScanPredicate}
   AND event = '${scan}'
 GROUP BY plant_name, location_id, pocket_name
 LIMIT 5000
@@ -689,6 +713,7 @@ WHERE ${timeFilter}
   AND ${customerScope}
   AND ${inventoryPredicate}
   AND ${locationPredicate}
+  AND ${potScanPredicate}
   AND event IN ('${checkout}', '${payment}')
   AND toString(properties.channel) != 'catalog'
 `.trim();
@@ -869,6 +894,7 @@ WHERE ${timeFilter}
     inventoryType: filters.inventoryType,
     dateFilter: filters.dateFilter,
     partnerId: filters.partnerId,
+    pot: filters.pot,
     area: filters.area,
     totalScans,
     uniqueScanners,
@@ -883,6 +909,7 @@ WHERE ${timeFilter}
     scanToCheckoutPercent,
     scansOverTime,
     scansOverTimeError,
+    potScansLimited: potScans.limited,
     topPlantsByScans: topNamedCounts(plantBuckets, 20),
     scansByPartner: filters.partnerId ? [] : topNamedCounts(partnerBuckets, 20),
     scansByLocation: filters.partnerId ? topNamedCounts(locationBuckets, 20) : [],
@@ -891,4 +918,72 @@ WHERE ${timeFilter}
     neonError,
     timeGranularity: granularity,
   };
+}
+
+const POT_SCAN_WINDOW_LIMIT = 80;
+
+/**
+ * POS scans do not store pot_id. Attribute them only to the placement segment
+ * that was open at the scan, and only for the selected pot.
+ */
+async function loadPotScanPredicate(
+  filters: AnalyticsFilterState,
+  bounds: { startInclusive: Date; endExclusive: Date },
+): Promise<{ predicate: string; limited: boolean }> {
+  const typeParam = filters.inventoryType === "all" ? null : filters.inventoryType;
+  const partnerId = filters.partnerId;
+  const potId = filters.pot === "none" ? null : filters.pot;
+  const startIso = bounds.startInclusive.toISOString();
+  const endIso = bounds.endExclusive.toISOString();
+  try {
+    const rows = (await sql`
+      SELECT
+        c.pos_spot_id::text AS pos_spot_id,
+        s.started_at,
+        s.ended_at
+      FROM placement_segments s
+      INNER JOIN placement_cycles c ON c.id = s.placement_cycle_id
+      LEFT JOIN plants pl ON pl.id = c.plant_id
+      WHERE s.started_at < ${endIso}::timestamptz
+        AND (s.ended_at IS NULL OR s.ended_at > ${startIso}::timestamptz)
+        AND (
+          ${typeParam}::text IS NULL
+          OR COALESCE(pl.inventory_type, 'plants') = ${typeParam}
+        )
+        AND (${partnerId}::text IS NULL OR c.partner_id = ${partnerId})
+        AND (
+          (${potId}::uuid IS NULL AND s.pot_id IS NULL)
+          OR (${potId}::uuid IS NOT NULL AND s.pot_id = ${potId}::uuid)
+        )
+      ORDER BY s.started_at ASC, s.id ASC
+      LIMIT ${POT_SCAN_WINDOW_LIMIT + 1}
+    `) as {
+      pos_spot_id: string | null;
+      started_at: string | Date;
+      ended_at: string | Date | null;
+    }[];
+    if (rows.length > POT_SCAN_WINDOW_LIMIT) {
+      return { predicate: "1 = 0", limited: true };
+    }
+    const parts: string[] = [];
+    for (const row of rows) {
+      const spotId = row.pos_spot_id?.trim() ?? "";
+      const started = new Date(row.started_at);
+      const ended = row.ended_at ? new Date(row.ended_at) : null;
+      if (!spotId || Number.isNaN(started.getTime())) continue;
+      const start = started < bounds.startInclusive ? bounds.startInclusive : started;
+      const end =
+        ended == null || Number.isNaN(ended.getTime()) || ended > bounds.endExclusive
+          ? bounds.endExclusive
+          : ended;
+      if (!(start < end)) continue;
+      parts.push(
+        `(toString(properties.pos_spot_id) = ${hogqlQuote(spotId)} AND timestamp >= ${hogqlDateTime(start)} AND timestamp < ${hogqlDateTime(end)})`,
+      );
+    }
+    if (parts.length === 0) return { predicate: "1 = 0", limited: false };
+    return { predicate: `(${parts.join(" OR ")})`, limited: false };
+  } catch {
+    return { predicate: "1 = 0", limited: true };
+  }
 }

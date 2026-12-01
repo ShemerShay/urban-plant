@@ -185,6 +185,7 @@ export async function readSellableVariantChoices(): Promise<SellableVariantChoic
     INNER JOIN plants pl ON pl.id = pv.plant_id
     LEFT JOIN pots pot ON pot.id = sv.pot_id
     WHERE pl.inventory_type = 'plants'
+      AND pl.admin_hidden = false
     ORDER BY pl.name ASC, pv.size_label ASC, pot.name ASC NULLS FIRST, sv.id ASC
   `;
   return (rows as {

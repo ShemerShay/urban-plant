@@ -1,6 +1,9 @@
 ﻿import type { ReactNode } from "react";
 
-import { AdminAnalyticsFilters } from "@/components/admin/AdminAnalyticsFilters";
+import {
+  AdminAnalyticsFilters,
+  type AnalyticsPotChoice,
+} from "@/components/admin/AdminAnalyticsFilters";
 import { analyticsQueryUrl, type AnalyticsArea } from "@/lib/analytics/analyticsQuery";
 import type { BusinessAnalyticsSnapshot } from "@/lib/analytics/businessAnalytics";
 import { formatInstantInBusinessTimeZone } from "@/lib/dateFilter";
@@ -197,10 +200,12 @@ export function AdminAnalyticsDashboard({
   data,
   locale,
   partners,
+  pots,
 }: {
   data: BusinessAnalyticsSnapshot;
   locale: Locale;
   partners: { id: string; name: string }[];
+  pots: AnalyticsPotChoice[];
 }) {
   const emptyMessage = t(locale, "admin.analytics.empty");
   const scansLabel = t(locale, "admin.analytics.colScans");
@@ -230,8 +235,10 @@ export function AdminAnalyticsDashboard({
         inventoryType={data.inventoryType}
         dateFilter={data.dateFilter}
         partnerId={data.partnerId}
+        pot={data.pot}
         area={data.area}
         partners={partners}
+        pots={pots}
       />
 
       <nav className="mb-6 flex gap-2" aria-label={t(locale, "admin.analytics.title")}>
@@ -244,6 +251,7 @@ export function AdminAnalyticsDashboard({
                 inventoryType: data.inventoryType,
                 dateFilter: data.dateFilter,
                 partnerId: data.partnerId,
+                pot: data.pot,
                 area,
               })}
               aria-current={selected ? "page" : undefined}
@@ -286,6 +294,62 @@ export function AdminAnalyticsDashboard({
         <FinancialSection data={data} locale={locale} emptyMessage={emptyMessage} />
       ) : null}
     </main>
+  );
+}
+
+function potPerformanceLabel(
+  row: BusinessAnalyticsSnapshot["potPerformance"][number],
+  locale: Locale,
+): string {
+  if (row.potId == null) return t(locale, "admin.analytics.potNone");
+  if (locale === "he" && row.nameHe) return row.nameHe;
+  return row.name || t(locale, "admin.analytics.potUnknown");
+}
+
+function PotPerformanceCard({
+  data,
+  locale,
+  emptyMessage,
+}: {
+  data: BusinessAnalyticsSnapshot;
+  locale: Locale;
+  emptyMessage: string;
+}) {
+  const peak = Math.max(...data.potPerformance.map((row) => row.units), 1);
+  return (
+    <SectionCard
+      title={t(locale, "admin.analytics.bestPots")}
+      empty={data.potPerformance.length === 0}
+      emptyMessage={emptyMessage}
+    >
+      <ul className="space-y-3">
+        {data.potPerformance.map((row) => (
+          <li key={row.potId ?? "none"}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 truncate font-medium text-slate-800">
+                {potPerformanceLabel(row, locale)}
+              </span>
+              <span className="shrink-0 tabular-nums text-slate-600">
+                {formatNumber(row.units, locale)} {t(locale, "admin.analytics.colUnits")}
+                {" · "}
+                {formatMoney(row.revenue, locale)}
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-emerald-600/80"
+                style={{ width: `${Math.max(4, (row.units / peak) * 100)}%` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+      {data.potScansLimited ? (
+        <p className="mt-3 text-xs leading-relaxed text-slate-500">
+          {t(locale, "admin.analytics.potScansLimited")}
+        </p>
+      ) : null}
+    </SectionCard>
   );
 }
 
@@ -404,6 +468,7 @@ function OverallSection({
                   inventoryType: data.inventoryType,
                   dateFilter: data.dateFilter,
                   partnerId: row.id,
+                  pot: data.pot,
                   area: "overall",
                 }),
               }))}
@@ -412,6 +477,7 @@ function OverallSection({
             />
           </SectionCard>
         )}
+        <PotPerformanceCard data={data} locale={locale} emptyMessage={emptyMessage} />
       </div>
     </div>
   );
@@ -444,14 +510,6 @@ function LogisticsSection({
           label={t(locale, "admin.analytics.failedAttempts")}
           value={formatNumber(data.failedAttempts, locale)}
         />
-        <KpiCard
-          label={t(locale, "admin.analytics.expiredAttempts")}
-          value={formatNumber(data.expiredAttempts, locale)}
-        />
-        <KpiCard
-          label={t(locale, "admin.analytics.needsReconciliation")}
-          value={formatNumber(data.needsReconciliation, locale)}
-        />
         {partnerScope || data.inventoryType === "flowers" ? null : (
           <KpiCard
             label={t(locale, "admin.analytics.catalogVisitors")}
@@ -466,10 +524,6 @@ function LogisticsSection({
             <KpiCard
               label={t(locale, "admin.analytics.catalogCheckoutStarted")}
               value={formatNumber(data.catalogCheckoutStarted, locale)}
-            />
-            <KpiCard
-              label={t(locale, "admin.analytics.catalogPaymentStarted")}
-              value={formatNumber(data.catalogPaymentStarted, locale)}
             />
           </>
         )}
@@ -536,6 +590,7 @@ function LogisticsSection({
             />
           </SectionCard>
         ) : null}
+        <PotPerformanceCard data={data} locale={locale} emptyMessage={emptyMessage} />
       </div>
     </div>
   );
@@ -594,6 +649,7 @@ function FinancialSection({
                       inventoryType: data.inventoryType,
                       dateFilter: data.dateFilter,
                       partnerId: row.id,
+                      pot: data.pot,
                       area: "financial",
                     })}
                     className="min-w-0 truncate font-medium text-emerald-900 underline-offset-2 hover:underline"
@@ -609,6 +665,9 @@ function FinancialSection({
           </SectionCard>
       </div>
       )}
+      <div className="mt-6">
+        <PotPerformanceCard data={data} locale={locale} emptyMessage={emptyMessage} />
+      </div>
     </div>
   );
 }

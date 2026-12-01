@@ -60,8 +60,13 @@ async function main(): Promise<void> {
   const { NextRequest } = await import("next/server");
   const { PATCH } = await import("../app/api/offers/[offerId]/route");
   const { sql } = await import("../lib/db");
+  const { removeDevFixtureResidue } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    plantPrefixes: ["offer-patch-"],
+    partnerPrefixes: ["offer-patch-"],
+  });
   const { parsePlantBody } = await import("../lib/plantValidation");
-  const { createPlant, deletePlant } = await import("../lib/plantStorage");
+  const { createPlant } = await import("../lib/plantStorage");
   const { createPlantSizeWithOpeningQuantity } = await import("../lib/plantVariantStorage");
   const { createSellableVariant } = await import("../lib/sellableVariantStorage");
   const { createPartner } = await import("../lib/partnerStorage");
@@ -132,7 +137,6 @@ async function main(): Promise<void> {
   let plantId = "";
   let flowerId = "";
   let partnerId = "";
-  const locationIds: string[] = [];
   let offerId = "";
   let legacyId = "";
   let flowerOfferId = "";
@@ -181,8 +185,6 @@ async function main(): Promise<void> {
       setupCost: 0,
       notes: "",
     });
-    locationIds.push(locA.id, locB.id);
-
     const created = await createOrReusePlantOffer({
       sellableVariantId: sellable.sellableVariantId,
       consumerPrice: 70,
@@ -299,25 +301,15 @@ async function main(): Promise<void> {
 
     console.log("verify-offer-patch: ok");
   } finally {
-    if (legacyId) await sql`DELETE FROM offers WHERE id = ${legacyId}`.catch(() => undefined);
-    if (flowerOfferId) {
-      await sql`DELETE FROM offers WHERE id = ${flowerOfferId}`.catch(() => undefined);
+    try {
+      await removeDevFixtureResidue(sql, {
+        plantPrefixes: [tag],
+        partnerPrefixes: [tag],
+      });
+    } catch (cleanupError) {
+      console.error("verify-offer-patch cleanup FAILED", cleanupError);
+      throw cleanupError;
     }
-    if (offerId) {
-      await sql`DELETE FROM offer_availabilities WHERE offer_id = ${offerId}`.catch(() => undefined);
-      await sql`DELETE FROM offers WHERE id = ${offerId}`.catch(() => undefined);
-    }
-    if (plantId) await deletePlant(plantId).catch(() => undefined);
-    if (flowerId) await deletePlant(flowerId).catch(() => undefined);
-    if (locationIds.length > 0) {
-      await sql`
-        DELETE FROM offer_availabilities WHERE partner_location_id = ANY(${locationIds}::text[])
-      `.catch(() => undefined);
-      await sql`DELETE FROM partner_locations WHERE id = ANY(${locationIds}::text[])`.catch(
-        () => undefined,
-      );
-    }
-    if (partnerId) await sql`DELETE FROM partners WHERE id = ${partnerId}`.catch(() => undefined);
   }
 }
 

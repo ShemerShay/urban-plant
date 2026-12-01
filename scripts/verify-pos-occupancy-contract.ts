@@ -119,7 +119,17 @@ async function main(): Promise<void> {
   await import("./stub-server-only.mjs");
   const { loadEnvLocal } = await import("./load-env-local.mjs");
   await loadEnvLocal();
+  const host = new URL(process.env.DATABASE_URL ?? "").hostname;
+  if (host.includes("twilight-truth")) {
+    throw new Error("Refusing to verify against production");
+  }
   const { sql } = await import("../lib/db");
+  const { removeDevFixtureResidue } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    plantPrefixes: ["occ-a-"],
+    potPrefixes: ["occ-a-"],
+    offerIdPrefixes: ["occ-flower-occ-a-", "occ-legacy-occ-a-", "occ-legacy-other-occ-a-"],
+  });
   const { appendPosSpot, getPosSpotById, updatePosSpot } = await import("../lib/posSpotStorage");
   const { createPocket, deletePocket } = await import("../lib/pocketStorage");
   const {
@@ -873,7 +883,12 @@ async function main(): Promise<void> {
     `;
     await sql`DELETE FROM placement_cycles WHERE plant_variant_id IN (${variantA}::uuid, ${variantB}::uuid)`;
     await sql`DELETE FROM offers WHERE id = ${`occ-legacy-other-${tag}`}`;
-    await fixture.cleanup();
+    try {
+      await fixture.cleanup();
+    } catch (cleanupError) {
+      console.error("verify-pos-occupancy-contract cleanup FAILED", cleanupError);
+      throw cleanupError;
+    }
   }
 }
 

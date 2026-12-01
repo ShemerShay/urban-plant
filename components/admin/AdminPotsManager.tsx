@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 
 import { AdminConfirmDialog } from "@/components/admin/shared/AdminConfirmDialog";
 import { PlantImagePicker } from "@/components/admin/PlantImagePicker";
@@ -46,6 +46,16 @@ function formatSupplierCost(price: number, locale: Locale): string {
   }).format(price);
 }
 
+function potMatchesSearch(pot: PotRow, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const diameter = pot.diameterCm == null ? "" : formatCm(pot.diameterCm);
+  const fields = [pot.name, pot.nameHe ?? "", diameter, diameter ? `${diameter} cm` : ""];
+  if (fields.some((field) => field.toLowerCase().includes(q))) return true;
+  const numeric = q.replace(",", ".");
+  return diameter !== "" && diameter.includes(numeric);
+}
+
 function specLine(pot: PotRow): string {
   return [
     pot.diameterCm != null ? `${pot.diameterCm} cm` : null,
@@ -83,9 +93,15 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
   const [editError, setEditError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  const [searchQuery, setSearchQuery] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const filteredPots = useMemo(
+    () => pots.filter((pot) => potMatchesSearch(pot, searchQuery)),
+    [pots, searchQuery],
+  );
 
   const loadPots = useCallback(
     async (signal?: AbortSignal) => {
@@ -294,15 +310,32 @@ export function AdminPotsManager({ initialPots }: { initialPots: PotRow[] }) {
         </button>
       </form>
 
+      {!isLoading && !loadError && pots.length > 0 ? (
+        <label className="mt-6 block">
+          <span className="sr-only">{t(locale, "admin.pots.searchAria")}</span>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t(locale, "admin.pots.searchPlaceholder")}
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/25"
+          />
+        </label>
+      ) : null}
+
       {isLoading ? (
         <p className="mt-6 text-sm text-slate-600">{t(locale, "admin.pots.loading")}</p>
       ) : loadError ? (
         <p className="mt-6 text-sm text-red-700">{loadError}</p>
       ) : pots.length === 0 ? (
         <p className="mt-6 text-sm text-slate-600">{t(locale, "admin.pots.empty")}</p>
+      ) : filteredPots.length === 0 ? (
+        <p className="mt-6 rounded-2xl bg-white p-5 text-sm text-slate-600">
+          {t(locale, "admin.pots.noMatch", { query: searchQuery.trim() })}
+        </p>
       ) : (
         <ul className="mt-6 space-y-4">
-          {pots.map((pot) => {
+          {filteredPots.map((pot) => {
             const details = specLine(pot);
             const quantity = pot.quantity ?? 0;
             return (

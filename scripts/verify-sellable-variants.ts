@@ -169,13 +169,25 @@ async function main(): Promise<void> {
   }
 
   const { sql } = await import("../lib/db");
+  const { removeDevFixtureResidue } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    plantPrefixes: ["sellable-"],
+    potPrefixes: ["sellable-"],
+    partnerPrefixes: ["sellable-"],
+  });
   const { readOffers } = await import("../lib/offerStorage");
-  const storedOffers = await sql`SELECT id FROM offers`;
+  const storedOffers = await sql`
+    SELECT o.id
+    FROM offers o
+    INNER JOIN plants p ON p.id = o.product_id
+    WHERE o.admin_hidden = false
+      AND p.admin_hidden = false
+  `;
   const loadedOffers = await readOffers();
   const storedIds = (storedOffers as { id: string }[]).map((row) => row.id).sort();
   const loadedIds = loadedOffers.map((offer) => offer.id).sort();
   assert.deepEqual(loadedIds, storedIds);
-  console.log("verify-sellable-variants: empty or stored offers are returned as stored");
+  console.log("verify-sellable-variants: manageable offers are returned as stored");
 
   const { catalogPotEditChoices } = await import("../lib/catalogPotEditChoices");
   const sampleChoices = catalogPotEditChoices([
@@ -241,7 +253,7 @@ async function main(): Promise<void> {
   }
 
   const { parsePlantBody } = await import("../lib/plantValidation");
-  const { createPlant, deletePlant } = await import("../lib/plantStorage");
+  const { createPlant } = await import("../lib/plantStorage");
   const { createPlantVariant, deletePlantVariant, PlantVariantWriteError } = await import(
     "../lib/plantVariantStorage"
   );
@@ -969,6 +981,7 @@ async function main(): Promise<void> {
     orderId = "";
     await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${partnerLocationId}`;
     await sql`DELETE FROM partner_locations WHERE id = ${partnerLocationId}`;
+    await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partnerLocationId}`;
     await sql`DELETE FROM partners WHERE id = ${partnerLocationId}`;
     partnerLocationId = "";
     await sql`DELETE FROM offers WHERE id = ${offerId}`;
@@ -1056,32 +1069,16 @@ async function main(): Promise<void> {
       await sql`DELETE FROM order_items WHERE order_id = ${orderId}::uuid`;
       await sql`DELETE FROM orders WHERE order_id = ${orderId}::uuid`;
     }
-    if (partnerLocationId) {
-      await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${partnerLocationId}`;
-    await sql`DELETE FROM partner_locations WHERE id = ${partnerLocationId}`;
-      await sql`DELETE FROM partners WHERE id = ${partnerLocationId}`;
+    try {
+      await removeDevFixtureResidue(sql, {
+        plantPrefixes: [tag],
+        potPrefixes: [tag],
+        partnerPrefixes: [tag],
+      });
+    } catch (cleanupError) {
+      console.error("verify-sellable-variants cleanup FAILED", cleanupError);
+      throw cleanupError;
     }
-    if (offerId) await sql`DELETE FROM offers WHERE id = ${offerId}`;
-    if (plantId) {
-      await sql`DELETE FROM offers WHERE product_id = ${plantId}`;
-      await sql`
-        DELETE FROM sellable_variants
-        WHERE plant_variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
-      `;
-      await sql`DELETE FROM plant_variants WHERE plant_id = ${plantId}`;
-      await deletePlant(plantId).catch(() => undefined);
-    }
-    if (otherPlantId) {
-      await sql`DELETE FROM plant_variants WHERE plant_id = ${otherPlantId}`;
-      await deletePlant(otherPlantId).catch(() => undefined);
-    }
-    if (flowerId) await deletePlant(flowerId).catch(() => undefined);
-    if (potId) await deletePot(potId).catch(() => undefined);
-    if (potSId) await deletePot(potSId).catch(() => undefined);
-    if (potLId) await deletePot(potLId).catch(() => undefined);
-    if (inactivePotId) await deletePot(inactivePotId).catch(() => undefined);
-    if (zeroPotId) await deletePot(zeroPotId).catch(() => undefined);
-    if (besidePotId) await deletePot(besidePotId).catch(() => undefined);
   }
 }
 
