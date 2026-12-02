@@ -1,6 +1,9 @@
 'use client'
 
 import { Suspense, useEffect } from 'react'
+// Pre-bundle session recorder so hard POS navigations do not wait on CDN lazy-recorder.
+// Keep default `posthog-js` + `posthog-js/react` imports for a single shared instance.
+import 'posthog-js/dist/posthog-recorder'
 import posthog from 'posthog-js'
 import { PostHogProvider as PHProvider } from 'posthog-js/react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'

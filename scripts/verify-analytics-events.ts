@@ -118,6 +118,15 @@ assert.match(provider, /useSearchParams/);
 assert.match(provider, /usePathname/);
 assert.match(provider, /is_internal:\s*true/);
 assert.match(provider, /posthog\.register/);
+// Recorder-only side-effect import; keep default posthog-js for React compatibility.
+assert.match(provider, /import\s+['"]posthog-js\/dist\/posthog-recorder['"]/);
+assert.match(provider, /import\s+posthog\s+from\s+['"]posthog-js['"]/);
+assert.match(provider, /from\s+['"]posthog-js\/react['"]/);
+assert.doesNotMatch(provider, /module\.full\.no-external/);
+assert.doesNotMatch(provider, /module\.no-external/);
+assert.doesNotMatch(provider, /disable_session_recording/);
+assert.doesNotMatch(provider, /pagehide/);
+assert.doesNotMatch(provider, /session_recording\s*:/);
 assert.match(trackPosScan, /posScanInternalProps\(\)/);
 assert.match(flowerRedirect, /posScanInternalProps\(\)/);
 assert.match(helpers, /is_internal\?: true/);
