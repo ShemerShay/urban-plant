@@ -171,7 +171,9 @@ function assertWiring(): void {
   assert.doesNotMatch(customerMessages, /reconciliation/i, "lib/messages.ts");
 
   const prep = read("lib/catalogPaymentPrep.ts");
-  assert.match(prep, /failedRedirectUrl: absoluteAppUrl\(origin, `\/shop\?/);
+  assert.match(prep, /failedRedirectUrl: absoluteAppUrl\(browserOrigin, `\/shop\?/);
+  assert.match(prep, /getPublicShopOrigin/);
+  assert.match(prep, /webHookUrl: absoluteAppUrl\(webhookOrigin/);
   assert.match(prep, /retryCatalogCardcomPayment/);
   assert.doesNotMatch(read("lib/startCardcomPaymentPrep.ts"), /startCatalogCardcomPayment/);
 

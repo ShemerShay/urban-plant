@@ -2,7 +2,16 @@
  * Single source of truth for internal application paths and absolute URL building.
  * Prefer these helpers over string literals. Absolute app URLs must be built from
  * a runtime origin (browser, request, or deployment), never a hardcoded domain.
+ *
+ * Dual-domain production:
+ * - APP_ORIGIN → operational host (POS QR, admin, Cardcom webhooks, POS returns)
+ * - SHOP_ORIGIN → public catalog host (shop QR, catalog browser returns)
  */
+
+import {
+  DEFAULT_OPERATIONAL_ORIGIN,
+  DEFAULT_SHOP_ORIGIN,
+} from "@/lib/siteHosts";
 
 export const routes = {
   admin: {
@@ -196,8 +205,33 @@ export function getRequestOrigin(requestUrl: string | URL): string {
   return url.origin;
 }
 
+function parsePublicHttpsOrigin(
+  raw: string,
+  envName: "APP_ORIGIN" | "SHOP_ORIGIN",
+): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    throw new Error(
+      `${envName} must be a valid absolute URL (e.g. https://your-site.example).`,
+    );
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new Error(`${envName} must use HTTPS.`);
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".local")) {
+    throw new Error(`${envName} must be a public HTTPS origin (not localhost).`);
+  }
+
+  return parsed.origin;
+}
+
 /**
- * Public HTTPS site origin for Cardcom callbacks (Success / Failed / WebHook).
+ * Operational HTTPS origin (POS callbacks, webhooks, admin absolute links).
  * Requires `APP_ORIGIN` (e.g. https://your-site.netlify.app). Never uses localhost
  * or request host — Cardcom must reach a public URL.
  */
@@ -208,48 +242,40 @@ export function getPublicAppOrigin(): string {
       "APP_ORIGIN is not set. Add a public HTTPS origin (e.g. https://your-site.netlify.app) to .env.local and Netlify Environment Variables.",
     );
   }
-
-  let parsed: URL;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw new Error(
-      "APP_ORIGIN must be a valid absolute URL (e.g. https://your-site.netlify.app).",
-    );
-  }
-
-  if (parsed.protocol !== "https:") {
-    throw new Error("APP_ORIGIN must use HTTPS.");
-  }
-
-  const host = parsed.hostname.toLowerCase();
-  if (host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".local")) {
-    throw new Error("APP_ORIGIN must be a public HTTPS origin (not localhost).");
-  }
-
-  return parsed.origin;
+  return parsePublicHttpsOrigin(raw, "APP_ORIGIN");
 }
 
 /**
- * Production shop used when `APP_ORIGIN` is missing or not a public HTTPS origin.
+ * Public catalog HTTPS origin (shop QR + catalog Cardcom browser returns).
+ * Uses `SHOP_ORIGIN` when set; otherwise the production Cleaf origin.
  * Local admin must not encode localhost into a printed QR.
  */
-const PUBLIC_CATALOG_SHOP_ORIGIN = "https://urban-plant-beherha.netlify.app";
-
-/**
- * Absolute URL for the public catalog shop.
- * Uses `APP_ORIGIN` when it is a valid public HTTPS origin; otherwise the production shop.
- */
-export function publicCatalogShopUrl(): string {
-  const raw = process.env.APP_ORIGIN?.trim();
+export function getPublicShopOrigin(): string {
+  const raw = process.env.SHOP_ORIGIN?.trim();
   if (raw) {
     try {
-      return absoluteAppUrl(getPublicAppOrigin(), routes.shop.index());
+      return parsePublicHttpsOrigin(raw, "SHOP_ORIGIN");
     } catch {
       // Fall through to the production shop.
     }
   }
-  return absoluteAppUrl(PUBLIC_CATALOG_SHOP_ORIGIN, routes.shop.index());
+  return DEFAULT_SHOP_ORIGIN;
+}
+
+/**
+ * Absolute URL encoded in the general catalog QR (shop root; middleware serves /shop).
+ */
+export function publicCatalogShopUrl(): string {
+  return `${getPublicShopOrigin()}/`;
+}
+
+/** Operational origin for middleware redirects; prefers APP_ORIGIN, else production Netlify. */
+export function getOperationalOriginForRedirects(): string {
+  try {
+    return getPublicAppOrigin();
+  } catch {
+    return DEFAULT_OPERATIONAL_ORIGIN;
+  }
 }
 
 /**

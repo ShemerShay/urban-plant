@@ -40,7 +40,12 @@ import {
   CANCEL_REASON_CARDCOM_SESSION_ATTACH_FAILED,
   CANCEL_REASON_PAYMENT_PREP_FAILED,
 } from "@/lib/startCardcomPaymentPrep";
-import { absoluteAppUrl, getPublicAppOrigin, routes } from "@/lib/routes";
+import {
+  absoluteAppUrl,
+  getPublicAppOrigin,
+  getPublicShopOrigin,
+  routes,
+} from "@/lib/routes";
 import type { RetryCardcomPaymentResult } from "@/lib/retryCardcomPayment";
 
 const CARDCOM_PRODUCT_NAME_MAX_LENGTH = 50;
@@ -156,31 +161,38 @@ function parseLines(lines: unknown): CatalogCheckoutLineInput[] | null {
   return parsed;
 }
 
-function resolvePublicOrigin(injected?: string): string {
-  if (injected?.trim()) {
-    const parsed = new URL(injected.trim());
-    if (parsed.protocol !== "https:") {
-      throw new Error("APP_ORIGIN must use HTTPS.");
-    }
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === "localhost" ||
-      host === "127.0.0.1" ||
-      host === "::1" ||
-      host.endsWith(".local")
-    ) {
-      throw new Error("APP_ORIGIN must be a public HTTPS origin (not localhost).");
-    }
-    return parsed.origin;
+function resolveInjectedPublicOrigin(injected: string): string {
+  const parsed = new URL(injected.trim());
+  if (parsed.protocol !== "https:") {
+    throw new Error("APP_ORIGIN must use HTTPS.");
   }
-  return getPublicAppOrigin();
+  const host = parsed.hostname.toLowerCase();
+  if (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host === "::1" ||
+    host.endsWith(".local")
+  ) {
+    throw new Error("APP_ORIGIN must be a public HTTPS origin (not localhost).");
+  }
+  return parsed.origin;
 }
 
+/**
+ * Catalog browser returns use SHOP_ORIGIN; webhooks stay on APP_ORIGIN.
+ * Injected `publicOrigin` (tests) sets both so fixtures stay single-origin.
+ */
 function catalogCallbackUrls(
-  origin: string,
   attemptId: string,
   resumeToken: string,
+  injectedOrigin?: string,
 ): { successRedirectUrl: string; failedRedirectUrl: string; webHookUrl: string } {
+  const browserOrigin = injectedOrigin?.trim()
+    ? resolveInjectedPublicOrigin(injectedOrigin)
+    : getPublicShopOrigin();
+  const webhookOrigin = injectedOrigin?.trim()
+    ? resolveInjectedPublicOrigin(injectedOrigin)
+    : getPublicAppOrigin();
   const failedQuery = new URLSearchParams({
     paymentFailed: "1",
     orderId: attemptId,
@@ -188,11 +200,11 @@ function catalogCallbackUrls(
   });
   return {
     successRedirectUrl: absoluteAppUrl(
-      origin,
+      browserOrigin,
       routes.customer.paymentSuccess({ orderId: attemptId, resume: resumeToken }),
     ),
-    failedRedirectUrl: absoluteAppUrl(origin, `/shop?${failedQuery.toString()}`),
-    webHookUrl: absoluteAppUrl(origin, routes.api.cardcomWebhook()),
+    failedRedirectUrl: absoluteAppUrl(browserOrigin, `/shop?${failedQuery.toString()}`),
+    webHookUrl: absoluteAppUrl(webhookOrigin, routes.api.cardcomWebhook()),
   };
 }
 
@@ -778,9 +790,17 @@ export async function startCatalogCardcomPayment(
       };
     }
 
-    let publicOrigin: string;
+    let callbacks: {
+      successRedirectUrl: string;
+      failedRedirectUrl: string;
+      webHookUrl: string;
+    };
     try {
-      publicOrigin = resolvePublicOrigin(deps.publicOrigin);
+      callbacks = catalogCallbackUrls(
+        attempt.id,
+        attempt.paymentResumeToken,
+        deps.publicOrigin,
+      );
     } catch {
       await compensateCatalogPaymentPrep(attemptId, CANCEL_REASON_CARDCOM_CREATE_FAILED);
       prepared = false;
@@ -805,8 +825,6 @@ export async function startCatalogCardcomPayment(
         httpStatus: 500,
       };
     }
-
-    const callbacks = catalogCallbackUrls(publicOrigin, attempt.id, attempt.paymentResumeToken);
     const cardcomEnvironment: CardcomEnvironment =
       deps.cardcomEnvironment === "test" ? "test" : "production";
     const createInput: CreateCardcomLowProfileInput = {
@@ -1025,13 +1043,17 @@ export async function retryCatalogCardcomPayment(
     };
   }
 
-  let publicOrigin: string;
+  let callbacks: {
+    successRedirectUrl: string;
+    failedRedirectUrl: string;
+    webHookUrl: string;
+  };
   try {
-    if (deps.publicOrigin?.trim()) {
-      publicOrigin = new URL(deps.publicOrigin.trim()).origin;
-    } else {
-      publicOrigin = getPublicAppOrigin();
-    }
+    callbacks = catalogCallbackUrls(
+      attempt.id,
+      attempt.paymentResumeToken,
+      deps.publicOrigin,
+    );
   } catch {
     await releasePaymentAttemptRetryLock(attempt.id);
     return {
@@ -1054,8 +1076,6 @@ export async function retryCatalogCardcomPayment(
       httpStatus: 500,
     };
   }
-
-  const callbacks = catalogCallbackUrls(publicOrigin, attempt.id, attempt.paymentResumeToken);
   const cardcomEnvironment: CardcomEnvironment =
     deps.cardcomEnvironment === "test"
       ? "test"
