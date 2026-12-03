@@ -214,6 +214,17 @@ async function main(): Promise<void> {
   const { GET, POST } = await import("../app/api/offers/route");
   const { PATCH, DELETE } = await import("../app/api/offers/[offerId]/route");
   const { sql } = await import("../lib/db");
+  const {
+    assertNoDevFixtureResidue,
+    cleanupDevFixturesOrThrow,
+    removeDevFixtureResidue,
+  } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    plantPrefixes: ["offer-sv-"],
+    potPrefixes: ["offer-sv-"],
+    partnerPrefixes: ["offer-sv-"],
+    offerIdPrefixes: ["offer-sv-"],
+  });
   const { parsePlantBody } = await import("../lib/plantValidation");
   const { createPlant, deletePlant } = await import("../lib/plantStorage");
   const { createPlantVariant } = await import("../lib/plantVariantStorage");
@@ -1169,71 +1180,76 @@ async function main(): Promise<void> {
 
     console.log("verify-offer-variants: ok");
   } finally {
-    if (plantId) {
-      await sql`
-        DELETE FROM payment_attempts
-        WHERE product_id = ${plantId}
-           OR offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`
-        DELETE FROM order_items
-        WHERE plant_id = ${plantId}
-           OR offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`
-        DELETE FROM orders
-        WHERE product_id = ${plantId}
-           OR offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`
-        DELETE FROM placement_segments
-        WHERE offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`
-        DELETE FROM placement_cycles
-        WHERE plant_variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`
-        DELETE FROM pos_spots
-        WHERE partner_location_id = ANY(${locationIds}::text[])
-           OR current_offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`
-        DELETE FROM offers
-        WHERE sellable_variant_id IN (
-          SELECT sv.id
-          FROM sellable_variants sv
-          INNER JOIN plant_variants pv ON pv.id = sv.plant_variant_id
-          WHERE pv.plant_id = ${plantId}
-        )
-        OR id LIKE 'offer-sv-%'
-        OR product_id = ${plantId}
-      `;
-    }
-    if (flowerId) await sql`DELETE FROM offers WHERE product_id = ${flowerId}`;
-    if (plantId) {
-      await sql`
-        DELETE FROM sellable_variants
-        WHERE plant_variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
-      `;
-      await sql`DELETE FROM plant_variants WHERE plant_id = ${plantId}`;
-      await deletePlant(plantId).catch(() => undefined);
-    }
-    if (otherPlantId) await deletePlant(otherPlantId).catch(() => undefined);
-    if (flowerId) await deletePlant(flowerId).catch(() => undefined);
-    if (potId) {
-      await deletePot(potId).catch(() => undefined);
-    }
-    for (const locationId of locationIds) {
-      await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${locationId}`.catch(
-        () => undefined,
-      );
-      await sql`DELETE FROM partner_locations WHERE id = ${locationId}`.catch(() => undefined);
-    }
-    if (partnerId) {
-      await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partnerId}`.catch(() => undefined);
-      await sql`DELETE FROM partners WHERE id = ${partnerId}`.catch(() => undefined);
-    }
+    await cleanupDevFixturesOrThrow("verify-offer-variants", async () => {
+      if (plantId) {
+        await sql`
+          DELETE FROM payment_attempts
+          WHERE product_id = ${plantId}
+             OR offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
+        `;
+        await sql`
+          DELETE FROM order_items
+          WHERE plant_id = ${plantId}
+             OR offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
+        `;
+        await sql`
+          DELETE FROM orders
+          WHERE product_id = ${plantId}
+             OR offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
+        `;
+        await sql`
+          DELETE FROM placement_segments
+          WHERE offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
+        `;
+        await sql`
+          DELETE FROM placement_cycles
+          WHERE plant_variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
+        `;
+        await sql`
+          DELETE FROM pos_spots
+          WHERE partner_location_id = ANY(${locationIds}::text[])
+             OR current_offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
+        `;
+        await sql`
+          DELETE FROM offers
+          WHERE sellable_variant_id IN (
+            SELECT sv.id
+            FROM sellable_variants sv
+            INNER JOIN plant_variants pv ON pv.id = sv.plant_variant_id
+            WHERE pv.plant_id = ${plantId}
+          )
+          OR id LIKE ${`${tag}%`}
+          OR product_id = ${plantId}
+        `;
+      }
+      if (flowerId) await sql`DELETE FROM offers WHERE product_id = ${flowerId}`;
+      if (plantId) {
+        await sql`
+          DELETE FROM sellable_variants
+          WHERE plant_variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
+        `;
+        await sql`DELETE FROM plant_variants WHERE plant_id = ${plantId}`;
+        await deletePlant(plantId);
+      }
+      if (otherPlantId) await deletePlant(otherPlantId);
+      if (flowerId) await deletePlant(flowerId);
+      if (potId) await deletePot(potId);
+      for (const locationId of locationIds) {
+        await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${locationId}`;
+        await sql`DELETE FROM partner_locations WHERE id = ${locationId}`;
+      }
+      if (partnerId) {
+        await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partnerId}`;
+        await sql`DELETE FROM partners WHERE id = ${partnerId}`;
+      }
+      await removeDevFixtureResidue(sql, {
+        plantPrefixes: [tag],
+        potPrefixes: [tag],
+        partnerPrefixes: [tag],
+        offerIdPrefixes: [tag],
+      });
+      await assertNoDevFixtureResidue(sql);
+    });
   }
 }
 

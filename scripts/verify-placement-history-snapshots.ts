@@ -85,6 +85,16 @@ async function main(): Promise<void> {
   }
 
   const { sql } = await import("../lib/db");
+  const {
+    assertNoDevFixtureResidue,
+    cleanupDevFixturesOrThrow,
+    removeDevFixtureResidue,
+  } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    plantPrefixes: ["ph-"],
+    potPrefixes: ["ph-"],
+    partnerPrefixes: ["ph-"],
+  });
   const { attributeScansToSegments, loadPlacementAnalytics } = await import(
     "../lib/analytics/placementAnalytics"
   );
@@ -155,11 +165,11 @@ async function main(): Promise<void> {
   assert.ok(flowerPlantId, "need a flower plant row");
 
   const tag = `ph-${randomUUID().slice(0, 8)}`;
-  const partnerId = `partner-${tag}`;
-  const locationId = `loc-${tag}`;
-  const otherLocationId = `loc2-${tag}`;
-  const initialPartnerName = `Partner Original ${tag}`;
-  const initialLocationName = `Location Original ${tag}`;
+  const partnerId = `${tag}-partner`;
+  const locationId = `${tag}-loc`;
+  const otherLocationId = `${tag}-loc2`;
+  const initialPartnerName = `${tag} partner original`;
+  const initialLocationName = `${tag} location original`;
 
   const createdSpotIds: string[] = [];
   const createdOrderIds: string[] = [];
@@ -960,48 +970,52 @@ async function main(): Promise<void> {
 
     console.log("verify-placement-history: snapshots, cost, immutability, analytics ok");
   } finally {
-    for (const attemptId of createdAttemptIds) {
-      try {
+    await cleanupDevFixturesOrThrow("verify-placement-history", async () => {
+      for (const attemptId of createdAttemptIds) {
         await deletePaymentAttemptById(attemptId);
-      } catch {
-        // best-effort
       }
-    }
-    if (createdSpotIds.length > 0) {
-      await sql`
-        DELETE FROM placement_segments
-        WHERE placement_cycle_id IN (
-          SELECT id FROM placement_cycles WHERE pos_spot_id = ANY(${createdSpotIds}::uuid[])
-        )
-      `;
-      await sql`DELETE FROM placement_cycles WHERE pos_spot_id = ANY(${createdSpotIds}::uuid[])`;
-    }
-    for (const orderId of createdOrderIds) {
-      await sql`DELETE FROM orders WHERE order_id = ${orderId}::uuid`;
-    }
-    if (createdSpotIds.length > 0) {
-      await sql`DELETE FROM pos_spots WHERE id = ANY(${createdSpotIds}::uuid[])`;
-    }
-    if (createdPocketIds.length > 0) {
-      await sql`DELETE FROM pockets WHERE id = ANY(${createdPocketIds}::uuid[])`;
-    }
-    if (extraOfferId) {
-      await sql`DELETE FROM offer_availabilities WHERE offer_id = ${extraOfferId}`;
-      await sql`DELETE FROM offers WHERE id = ${extraOfferId}`;
-    }
-    if (extraSellableId) {
-      await sql`DELETE FROM sellable_variants WHERE id = ${extraSellableId}::uuid`;
-    }
-    if (extraPotId) {
-      await deletePot(extraPotId);
-    }
-    await fixture.cleanup();
-    await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${otherLocationId}`;
-    await sql`DELETE FROM partner_locations WHERE id = ${otherLocationId}`;
-    await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${locationId}`;
-    await sql`DELETE FROM partner_locations WHERE id = ${locationId}`;
-    await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partnerId}`;
-    await sql`DELETE FROM partners WHERE id = ${partnerId}`;
+      if (createdSpotIds.length > 0) {
+        await sql`
+          DELETE FROM placement_segments
+          WHERE placement_cycle_id IN (
+            SELECT id FROM placement_cycles WHERE pos_spot_id = ANY(${createdSpotIds}::uuid[])
+          )
+        `;
+        await sql`DELETE FROM placement_cycles WHERE pos_spot_id = ANY(${createdSpotIds}::uuid[])`;
+      }
+      for (const orderId of createdOrderIds) {
+        await sql`DELETE FROM orders WHERE order_id = ${orderId}::uuid`;
+      }
+      if (createdSpotIds.length > 0) {
+        await sql`DELETE FROM pos_spots WHERE id = ANY(${createdSpotIds}::uuid[])`;
+      }
+      if (createdPocketIds.length > 0) {
+        await sql`DELETE FROM pockets WHERE id = ANY(${createdPocketIds}::uuid[])`;
+      }
+      if (extraOfferId) {
+        await sql`DELETE FROM offer_availabilities WHERE offer_id = ${extraOfferId}`;
+        await sql`DELETE FROM offers WHERE id = ${extraOfferId}`;
+      }
+      if (extraSellableId) {
+        await sql`DELETE FROM sellable_variants WHERE id = ${extraSellableId}::uuid`;
+      }
+      if (extraPotId) {
+        await deletePot(extraPotId);
+      }
+      await fixture.cleanup();
+      await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${otherLocationId}`;
+      await sql`DELETE FROM partner_locations WHERE id = ${otherLocationId}`;
+      await sql`DELETE FROM offer_availabilities WHERE partner_location_id = ${locationId}`;
+      await sql`DELETE FROM partner_locations WHERE id = ${locationId}`;
+      await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partnerId}`;
+      await sql`DELETE FROM partners WHERE id = ${partnerId}`;
+      await removeDevFixtureResidue(sql, {
+        plantPrefixes: [tag],
+        potPrefixes: [tag],
+        partnerPrefixes: [tag],
+      });
+      await assertNoDevFixtureResidue(sql);
+    });
   }
 }
 

@@ -16,6 +16,14 @@ async function main(): Promise<void> {
   console.log("verify-commission-tiers: lookup helper ok");
 
   const { sql } = await import("../lib/db");
+  const {
+    assertNoDevFixtureResidue,
+    cleanupDevFixturesOrThrow,
+    removeDevFixtureResidue,
+  } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    partnerPrefixes: ["commission-verify-"],
+  });
   const { appendOrder, getOrderById, replaceOrder } = await import("../lib/ordersStorage");
   const { createPartner } = await import("../lib/partnerStorage");
   const {
@@ -72,9 +80,10 @@ async function main(): Promise<void> {
   assert.ok(plant, "need a plant product");
   assert.ok(flower, "need a flower product");
 
+  const tag = `commission-verify-${randomUUID()}`;
   const testPartner = await createPartner({
-    id: `commission-verify-${randomUUID()}`,
-    name: "Commission Verify Partner",
+    id: tag,
+    name: `${tag} partner`,
   });
   const createdIds: string[] = [];
 
@@ -83,7 +92,7 @@ async function main(): Promise<void> {
     locationName: null,
     locationAddress: null,
     price: 10,
-    fullName: "Commission Verify",
+    fullName: `${tag} customer`,
     phone: "0500000000",
     address: "",
     apartmentOrNotes: "",
@@ -225,11 +234,17 @@ async function main(): Promise<void> {
     assert.equal(afterStatus?.orderStatus, "delivered");
     console.log("verify-commission-tiers: status update preserves commission ok");
   } finally {
-    for (const orderId of createdIds) {
-      await sql`DELETE FROM orders WHERE order_id = ${orderId}::uuid`;
-    }
-    await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${testPartner.id}`;
-    await sql`DELETE FROM partners WHERE id = ${testPartner.id}`;
+    await cleanupDevFixturesOrThrow("verify-commission-tiers", async () => {
+      for (const orderId of createdIds) {
+        await sql`DELETE FROM orders WHERE order_id = ${orderId}::uuid`;
+      }
+      await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${testPartner.id}`;
+      await sql`DELETE FROM partners WHERE id = ${testPartner.id}`;
+      await removeDevFixtureResidue(sql, {
+        partnerPrefixes: [tag],
+      });
+      await assertNoDevFixtureResidue(sql);
+    });
   }
 
   const seeded = await sql`

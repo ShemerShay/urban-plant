@@ -544,6 +544,14 @@ async function main(): Promise<void> {
   applyMigration("db/migrations/061_plant_variants_supplier_price.sql");
 
   const { sql } = await import("../lib/db");
+  const {
+    assertNoDevFixtureResidue,
+    cleanupDevFixturesOrThrow,
+    removeDevFixtureResidue,
+  } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    partnerPrefixes: ["verify-finance-"],
+  });
   const { appendOrder } = await import("../lib/ordersStorage");
   const { createPartner } = await import("../lib/partnerStorage");
   const {
@@ -767,11 +775,17 @@ async function main(): Promise<void> {
     assert.equal(again.skipped, 1);
     console.log("verify-finance: database checks ok");
   } finally {
-    await sql`DELETE FROM finance_inventory_allocations WHERE description LIKE ${`${tag}%`}`;
-    await sql`DELETE FROM finance_entries WHERE description LIKE ${`${tag}%`} OR import_key LIKE ${`${tag}%`}`;
-    await sql`DELETE FROM orders WHERE order_id IN (${partnerOrderId}::uuid, ${catalogOrderId}::uuid)`;
-    await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partner.id}`;
-    await sql`DELETE FROM partners WHERE id = ${partner.id}`;
+    await cleanupDevFixturesOrThrow("verify-finance", async () => {
+      await sql`DELETE FROM finance_inventory_allocations WHERE description LIKE ${`${tag}%`}`;
+      await sql`DELETE FROM finance_entries WHERE description LIKE ${`${tag}%`} OR import_key LIKE ${`${tag}%`}`;
+      await sql`DELETE FROM orders WHERE order_id IN (${partnerOrderId}::uuid, ${catalogOrderId}::uuid)`;
+      await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partner.id}`;
+      await sql`DELETE FROM partners WHERE id = ${partner.id}`;
+      await removeDevFixtureResidue(sql, {
+        partnerPrefixes: [tag],
+      });
+      await assertNoDevFixtureResidue(sql);
+    });
   }
 }
 

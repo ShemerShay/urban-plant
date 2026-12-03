@@ -254,30 +254,43 @@ async function main(): Promise<void> {
     return { sellableVariantId: variant.sellableVariantId, offerId: created.offer.id };
   }
 
+  const {
+    assertNoDevFixtureResidue,
+    cleanupDevFixturesOrThrow,
+    removeDevFixtureResidue,
+  } = await import("./dev-fixture-residue.ts");
+
   async function cleanup(): Promise<void> {
-    if (attemptIds.length > 0) {
-      await sql`DELETE FROM catalog_stock_holds WHERE attempt_id = ANY(${attemptIds}::uuid[])`;
-      await sql`DELETE FROM payment_attempts WHERE id = ANY(${attemptIds}::uuid[])`;
-    }
-    if (sellableIds.length > 0) {
-      await sql`
-        DELETE FROM offer_availabilities
-        WHERE offer_id IN (
-          SELECT id FROM offers WHERE sellable_variant_id = ANY(${sellableIds}::uuid[])
-        )
-      `;
-      await sql`DELETE FROM offers WHERE sellable_variant_id = ANY(${sellableIds}::uuid[])`;
-      await sql`DELETE FROM sellable_variants WHERE id = ANY(${sellableIds}::uuid[])`;
-    }
-    if (variantIds.length > 0) {
-      await sql`DELETE FROM inventory_history WHERE variant_id = ANY(${variantIds}::uuid[])`;
-      await sql`DELETE FROM inventory WHERE variant_id = ANY(${variantIds}::uuid[])`;
-      await sql`DELETE FROM plant_variants WHERE id = ANY(${variantIds}::uuid[])`;
-    }
-    await deletePlant(testPlantId);
-    if (potIds.length > 0) {
-      await sql`DELETE FROM pots WHERE id = ANY(${potIds}::uuid[])`;
-    }
+    await cleanupDevFixturesOrThrow("verify-catalog-cart", async () => {
+      if (attemptIds.length > 0) {
+        await sql`DELETE FROM catalog_stock_holds WHERE attempt_id = ANY(${attemptIds}::uuid[])`;
+        await sql`DELETE FROM payment_attempts WHERE id = ANY(${attemptIds}::uuid[])`;
+      }
+      if (sellableIds.length > 0) {
+        await sql`
+          DELETE FROM offer_availabilities
+          WHERE offer_id IN (
+            SELECT id FROM offers WHERE sellable_variant_id = ANY(${sellableIds}::uuid[])
+          )
+        `;
+        await sql`DELETE FROM offers WHERE sellable_variant_id = ANY(${sellableIds}::uuid[])`;
+        await sql`DELETE FROM sellable_variants WHERE id = ANY(${sellableIds}::uuid[])`;
+      }
+      if (variantIds.length > 0) {
+        await sql`DELETE FROM inventory_history WHERE variant_id = ANY(${variantIds}::uuid[])`;
+        await sql`DELETE FROM inventory WHERE variant_id = ANY(${variantIds}::uuid[])`;
+        await sql`DELETE FROM plant_variants WHERE id = ANY(${variantIds}::uuid[])`;
+      }
+      await deletePlant(testPlantId);
+      if (potIds.length > 0) {
+        await sql`DELETE FROM pots WHERE id = ANY(${potIds}::uuid[])`;
+      }
+      await removeDevFixtureResidue(sql, {
+        plantPrefixes: [tag],
+        potPrefixes: [tag],
+      });
+      await assertNoDevFixtureResidue(sql);
+    });
   }
 
   try {

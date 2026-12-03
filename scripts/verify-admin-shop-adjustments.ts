@@ -23,6 +23,15 @@ async function main(): Promise<void> {
   const { NextRequest } = await import("next/server");
   const { PATCH } = await import("../app/api/offers/[offerId]/route");
   const { sql } = await import("../lib/db");
+  const {
+    assertNoDevFixtureResidue,
+    cleanupDevFixturesOrThrow,
+    removeDevFixtureResidue,
+  } = await import("./dev-fixture-residue.ts");
+  await removeDevFixtureResidue(sql, {
+    plantPrefixes: ["adjust-"],
+    partnerPrefixes: ["adjust-"],
+  });
   const { parsePlantBody } = await import("../lib/plantValidation");
   const {
     PlantRemovalError,
@@ -498,49 +507,52 @@ async function main(): Promise<void> {
 
     console.log("verify-admin-shop-adjustments: ok");
   } finally {
-    for (const spotId of spotIds) {
-      await sql`DELETE FROM pos_spots WHERE id = ${spotId}::uuid`.catch(() => undefined);
-    }
-    for (const offerId of offerIds) {
-      await sql`DELETE FROM offer_availabilities WHERE offer_id = ${offerId}`.catch(() => undefined);
-      await sql`DELETE FROM offers WHERE id = ${offerId}`.catch(() => undefined);
-    }
-    for (const plantId of plantIds) {
-      await sql`
-        DELETE FROM inventory_history
-        WHERE variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`
-        DELETE FROM offer_availabilities
-        WHERE offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`DELETE FROM offers WHERE product_id = ${plantId}`.catch(() => undefined);
-      await sql`
-        DELETE FROM inventory
-        WHERE variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`
-        DELETE FROM sellable_variants
-        WHERE plant_variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
-      `.catch(() => undefined);
-      await sql`DELETE FROM plant_variants WHERE plant_id = ${plantId}`.catch(() => undefined);
-      await sql`DELETE FROM plants WHERE id = ${plantId}`.catch(() => undefined);
-    }
-    if (locationIds.length > 0) {
-      await sql`
-        DELETE FROM offer_availabilities
-        WHERE partner_location_id = ANY(${locationIds}::text[])
-      `.catch(() => undefined);
-      await sql`DELETE FROM partner_locations WHERE id = ANY(${locationIds}::text[])`.catch(
-        () => undefined,
-      );
-    }
-    if (partnerId) {
-      await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partnerId}`.catch(
-        () => undefined,
-      );
-      await sql`DELETE FROM partners WHERE id = ${partnerId}`.catch(() => undefined);
-    }
+    await cleanupDevFixturesOrThrow("verify-admin-shop-adjustments", async () => {
+      for (const spotId of spotIds) {
+        await sql`DELETE FROM pos_spots WHERE id = ${spotId}::uuid`;
+      }
+      for (const offerId of offerIds) {
+        await sql`DELETE FROM offer_availabilities WHERE offer_id = ${offerId}`;
+        await sql`DELETE FROM offers WHERE id = ${offerId}`;
+      }
+      for (const plantId of plantIds) {
+        await sql`
+          DELETE FROM inventory_history
+          WHERE variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
+        `;
+        await sql`
+          DELETE FROM offer_availabilities
+          WHERE offer_id IN (SELECT id FROM offers WHERE product_id = ${plantId})
+        `;
+        await sql`DELETE FROM offers WHERE product_id = ${plantId}`;
+        await sql`
+          DELETE FROM inventory
+          WHERE variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
+        `;
+        await sql`
+          DELETE FROM sellable_variants
+          WHERE plant_variant_id IN (SELECT id FROM plant_variants WHERE plant_id = ${plantId})
+        `;
+        await sql`DELETE FROM plant_variants WHERE plant_id = ${plantId}`;
+        await sql`DELETE FROM plants WHERE id = ${plantId}`;
+      }
+      if (locationIds.length > 0) {
+        await sql`
+          DELETE FROM offer_availabilities
+          WHERE partner_location_id = ANY(${locationIds}::text[])
+        `;
+        await sql`DELETE FROM partner_locations WHERE id = ANY(${locationIds}::text[])`;
+      }
+      if (partnerId) {
+        await sql`DELETE FROM partner_commission_tiers WHERE partner_id = ${partnerId}`;
+        await sql`DELETE FROM partners WHERE id = ${partnerId}`;
+      }
+      await removeDevFixtureResidue(sql, {
+        plantPrefixes: [tag],
+        partnerPrefixes: [tag],
+      });
+      await assertNoDevFixtureResidue(sql);
+    });
   }
 }
 
