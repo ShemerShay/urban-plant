@@ -909,7 +909,12 @@ const en = {
   "admin.analytics.purchasesFlowers": "Flower purchases",
   "admin.analytics.inventoryTypeFallback":
     "Orders with no matching catalog item are counted as Plants ({count}). Fallback: plants.",
-  "admin.analytics.scanToCheckout": "Unique scans → Purchases",
+  "admin.analytics.scanToCheckout": "POS conversion",
+  "admin.analytics.scanToCheckoutHint":
+    "Completed POS orders ÷ unique POS scanners (purchase-based, not unique buyers)",
+  "admin.analytics.shopConversion": "Shop conversion",
+  "admin.analytics.shopConversionHint":
+    "Completed catalog orders ÷ unique shop visitors (purchase-based, not unique buyers)",
   "admin.analytics.revenue": "Revenue",
   "admin.analytics.averageOrderValue": "Average order value",
   "admin.analytics.units": "Units sold",
@@ -1997,7 +2002,12 @@ const he: { [K in keyof typeof en]: string } = {
   "admin.analytics.purchasesFlowers": "רכישות פרחים",
   "admin.analytics.inventoryTypeFallback":
     "הזמנות ללא פריט קטלוג תואם נספרות כצמחים ({count}). ברירת מחדל: plants.",
-  "admin.analytics.scanToCheckout": "סריקות ייחודיות → רכישות",
+  "admin.analytics.scanToCheckout": "המרת נקודת מכירה",
+  "admin.analytics.scanToCheckoutHint":
+    "הזמנות נקודת מכירה שהושלמו ÷ סורקים ייחודיים (מבוסס הזמנות, לא קונים ייחודיים)",
+  "admin.analytics.shopConversion": "המרת חנות",
+  "admin.analytics.shopConversionHint":
+    "הזמנות קטלוג שהושלמו ÷ מבקרים ייחודיים בחנות (מבוסס הזמנות, לא קונים ייחודיים)",
   "admin.analytics.revenue": "הכנסות",
   "admin.analytics.averageOrderValue": "ממוצע להזמנה",
   "admin.analytics.units": "יחידות שנמכרו",

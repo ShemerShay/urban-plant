@@ -432,12 +432,19 @@ function OverallSection({
             />
           </>
         ) : null}
-        {onlineShopScope ? null : (
-          <KpiCard
-            label={t(locale, "admin.analytics.scanToCheckout")}
-            value={formatPercent(data.scanToCheckoutPercent)}
-          />
-        )}
+        <KpiCard
+          label={t(
+            locale,
+            onlineShopScope ? "admin.analytics.shopConversion" : "admin.analytics.scanToCheckout",
+          )}
+          value={formatPercent(data.scanToCheckoutPercent)}
+          hint={t(
+            locale,
+            onlineShopScope
+              ? "admin.analytics.shopConversionHint"
+              : "admin.analytics.scanToCheckoutHint",
+          )}
+        />
       </div>
       {showInventorySplit &&
       data.purchasesMissingCatalog != null &&
@@ -519,18 +526,19 @@ function LogisticsSection({
   return (
     <div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {onlineShopScope ? (
-          <KpiCard
-            label={t(locale, "admin.analytics.purchases")}
-            value={formatNumber(data.purchases, locale)}
-            hint={t(locale, "admin.analytics.purchasesHint")}
-          />
-        ) : (
-          <KpiCard
-            label={t(locale, "admin.analytics.scanToCheckout")}
-            value={formatPercent(data.scanToCheckoutPercent)}
-          />
-        )}
+        <KpiCard
+          label={t(
+            locale,
+            onlineShopScope ? "admin.analytics.shopConversion" : "admin.analytics.scanToCheckout",
+          )}
+          value={formatPercent(data.scanToCheckoutPercent)}
+          hint={t(
+            locale,
+            onlineShopScope
+              ? "admin.analytics.shopConversionHint"
+              : "admin.analytics.scanToCheckoutHint",
+          )}
+        />
         <KpiCard
           label={t(locale, "admin.analytics.units")}
           value={formatNumber(data.units, locale)}

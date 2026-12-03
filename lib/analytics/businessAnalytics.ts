@@ -76,7 +76,13 @@ export type BusinessAnalyticsSnapshot = {
   catalogVisitors: number | null;
   catalogSessions: number | null;
   inventoryTypeFallback: "plants";
-  /** Unique scanners → purchases: Neon purchases / PostHog unique scanners. Null for online shop. */
+  /**
+   * Purchase-based channel conversion (completed orders ÷ unique visitors/scanners), 1 decimal.
+   * Partner / Cleaf: POS partner orders ÷ unique POS scanners.
+   * Online Shop: catalog orders ÷ unique `/shop` pageview visitors.
+   * Null when the denominator is missing/zero or reliable visitor data is unavailable.
+   * Not a unique-buyer rate — Neon does not join PostHog person ids onto orders.
+   */
   scanToCheckoutPercent: number | null;
   scansOverTime: AnalyticsTimePoint[];
   /** Set when the series HogQL query failed — not the same as zero scans. */
@@ -100,6 +106,17 @@ export type BusinessAnalyticsSnapshot = {
 function displayName(raw: string, fallback: string): string {
   const t = raw.trim();
   return t || fallback;
+}
+
+/** Completed orders ÷ unique visitors/scanners. Null when either side is missing or denominator is 0. */
+export function purchaseBasedConversionPercent(
+  purchases: number | null,
+  uniqueVisitorsOrScanners: number | null,
+): number | null {
+  if (purchases == null || uniqueVisitorsOrScanners == null || uniqueVisitorsOrScanners <= 0) {
+    return null;
+  }
+  return Math.round((purchases / uniqueVisitorsOrScanners) * 1000) / 10;
 }
 
 export function hogqlDateTime(instant: Date): string {
@@ -616,15 +633,17 @@ async function loadBusinessAnalyticsInner(
   const needSeries = filters.area === "logistics" && !potScans.limited && !onlineShopScope;
   const needBreakdowns = filters.area === "logistics" && !potScans.limited && !onlineShopScope;
   const needFunnel = filters.area === "logistics" && !potScans.limited && !onlineShopScope;
+  // Catalog visitor denominator for Online Shop conversion, plus Logistics visitor KPI.
+  // Pot-filtered views skip visitors — pageviews are not pot-attributed.
   const needVisitors =
-    filters.area === "logistics" &&
-    filters.inventoryType !== "flowers" &&
     !partnerScope &&
-    filters.pot === "all";
+    filters.inventoryType !== "flowers" &&
+    filters.pot === "all" &&
+    (filters.area === "logistics" || onlineShopScope);
   const needCatalogFunnel =
     filters.area === "logistics" && !partnerScope && filters.pot === "all";
 
-  // Unique scanners for conversion denominator (purchases come from Neon).
+  // Unique POS scanners for POS conversion denominator (purchases come from Neon).
   const kpisSql = `
 SELECT
   count() AS total_scans,
@@ -829,14 +848,13 @@ WHERE ${timeFilter}
     uniqueScanners = hogqlRowNumber(row, 1);
   }
 
-  // Unique scans → purchases. Online shop has no POS unique-scan denominator.
+  // Channel-specific purchase-based conversion. Never invent unique-buyer or POS→shop attribution.
   const scanToCheckoutPercent = onlineShopScope
-    ? null
-    : uniqueScanners == null || neonFields.purchases == null
-      ? null
-      : uniqueScanners > 0
-        ? Math.round((neonFields.purchases / uniqueScanners) * 1000) / 10
-        : 0;
+    ? purchaseBasedConversionPercent(neonFields.purchases, catalogVisitors)
+    : purchaseBasedConversionPercent(
+        partnerScope ? neonFields.purchases : neonFields.purchasesPartner,
+        uniqueScanners,
+      );
 
   const scansOverTime: AnalyticsTimePoint[] = series.ok
     ? series.data.results.map((row) => ({
