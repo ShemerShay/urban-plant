@@ -189,20 +189,34 @@ export function buildFinanceView(
   month: FinanceMonth,
   activity: FinanceActivityFilter,
 ): FinanceView {
-  const periodOrders = facts.orders.filter((row) => inPeriod(month, row.month));
-  const periodEntries = facts.entries.filter((row) =>
-    inPeriod(month, monthKeyFromDate(row.occurredOn)),
-  );
-  const periodAllocations = facts.allocations.filter((row) =>
-    inPeriod(month, monthKeyFromDate(row.occurredOn)),
-  );
-  const periodUnmatched = facts.unmatched.filter((row) => inPeriod(month, row.month));
+  const includeOrders = activity === "all" || activity === "order";
+  const includeOtherIncome = activity === "all" || activity === "other_income";
+  const includeExpenses = activity === "all" || activity === "expense";
+  const includeAllocations = activity === "all" || activity === "inventory_purchase";
+  const includeUnmatched = activity === "all" || activity === "unmatched";
 
-  const orderRevenue = sum(periodOrders.map((row) => row.amount));
-  const otherIncome = sum(
-    periodEntries.filter((row) => row.kind === "other_income").map((row) => row.amount),
+  const periodOrders = facts.orders.filter(
+    (row) => includeOrders && inPeriod(month, row.month),
   );
-  const expenseRows = periodEntries.filter((row) => row.kind === "expense");
+  const periodEntries = facts.entries.filter((row) => {
+    if (!inPeriod(month, monthKeyFromDate(row.occurredOn))) return false;
+    if (activity === "all") return true;
+    return row.kind === activity;
+  });
+  const periodAllocations = facts.allocations.filter(
+    (row) => includeAllocations && inPeriod(month, monthKeyFromDate(row.occurredOn)),
+  );
+  const periodUnmatched = facts.unmatched.filter(
+    (row) => includeUnmatched && inPeriod(month, row.month),
+  );
+
+  const orderRevenue = includeOrders ? sum(periodOrders.map((row) => row.amount)) : 0;
+  const otherIncome = includeOtherIncome
+    ? sum(periodEntries.filter((row) => row.kind === "other_income").map((row) => row.amount))
+    : 0;
+  const expenseRows = includeExpenses
+    ? periodEntries.filter((row) => row.kind === "expense")
+    : [];
   const expenses = sum(expenseRows.map((row) => row.amount));
   const openObligations = sum(
     periodEntries
@@ -232,13 +246,15 @@ export function buildFinanceView(
     monthTotals.set(key, created);
     return created;
   }
-  for (const row of facts.orders) {
-    monthBucket(row.month).income += row.amount;
+  if (includeOrders) {
+    for (const row of facts.orders) {
+      monthBucket(row.month).income += row.amount;
+    }
   }
   for (const row of facts.entries) {
     const key = monthKeyFromDate(row.occurredOn);
-    if (row.kind === "other_income") monthBucket(key).income += row.amount;
-    if (row.kind === "expense") monthBucket(key).expenses += row.amount;
+    if (includeOtherIncome && row.kind === "other_income") monthBucket(key).income += row.amount;
+    if (includeExpenses && row.kind === "expense") monthBucket(key).expenses += row.amount;
   }
   const monthly = [...monthTotals.entries()]
     .sort(([a], [b]) => a.localeCompare(b))

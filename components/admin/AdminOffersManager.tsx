@@ -10,6 +10,7 @@ import { formatPrice } from "@/lib/mockPlants";
 import { t } from "@/lib/messages";
 import type { OfferAvailability, OfferSellableVariant, OfferStatus, OfferWithProduct } from "@/lib/offerTypes";
 import type { InventoryType } from "@/lib/inventoryType";
+import { localizedPlantText } from "@/lib/plantDisplay";
 import { PLANT_SIZE_LABELS } from "@/lib/plantSizes";
 import { routes } from "@/lib/routes";
 import { isPosSpotStatus } from "@/lib/posSpotTypes";
@@ -328,7 +329,7 @@ function PlantSelect({
       <option value="">{t(locale, "admin.offers.selectPlant")}</option>
       {plants.map((plant) => (
         <option key={plant.id} value={plant.id}>
-          {plant.name} ({plant.id})
+          {localizedPlantText(locale, plant.name, plant.nameHe)} ({plant.id})
         </option>
       ))}
     </select>

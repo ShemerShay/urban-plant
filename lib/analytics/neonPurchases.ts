@@ -197,7 +197,16 @@ function orderScope(
     )
     AND (
       ${partnerId}::text IS NULL
-      OR (o.channel = 'partner' AND o.partner_id = ${partnerId})
+      OR (
+        ${partnerId}::text = 'online_shop'
+        AND o.channel = 'catalog'
+      )
+      OR (
+        ${partnerId}::text IS NOT NULL
+        AND ${partnerId}::text <> 'online_shop'
+        AND o.channel = 'partner'
+        AND o.partner_id = ${partnerId}
+      )
     )
     AND ${orderPotPredicate(pot)}
   `;
@@ -274,7 +283,13 @@ function attemptScope(
     AND (
       ${partnerId}::text IS NULL
       OR (
-        a.channel = 'partner'
+        ${partnerId}::text = 'online_shop'
+        AND a.channel = 'catalog'
+      )
+      OR (
+        ${partnerId}::text IS NOT NULL
+        AND ${partnerId}::text <> 'online_shop'
+        AND a.channel = 'partner'
         AND EXISTS (
           SELECT 1
           FROM partner_locations loc
@@ -309,7 +324,7 @@ export type NeonPurchaseAnalyticsInput = {
   startInclusive: Date;
   endExclusive: Date;
   inventoryType: AnalyticsInventoryFilter;
-  /** Null is Urban Plant. A partner id excludes Catalog. */
+  /** Null is Cleaf (all). `online_shop` is catalog-only. Partner id excludes catalog. */
   partnerId?: string | null;
   /** `all`, `none`, or a pot uuid. */
   pot?: string | null;

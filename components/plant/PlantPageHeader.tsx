@@ -6,6 +6,9 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { LanguageSwitcher } from "@/components/locale/LanguageSwitcher";
 import { useLocale } from "@/components/locale/LocaleProvider";
+import { ShopCart } from "@/components/shop/ShopCart";
+import { catalogCartTotalQuantity } from "@/lib/catalogCart";
+import { useCatalogCart } from "@/lib/catalogCartStore";
 import { t } from "@/lib/messages";
 import { routes } from "@/lib/routes";
 
@@ -16,6 +19,49 @@ interface PlantPageHeaderProps {
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function ShopHeaderCart() {
+  const locale = useLocale();
+  const cart = useCatalogCart();
+  const [open, setOpen] = useState(false);
+  const drawerId = useId();
+  const total = catalogCartTotalQuantity(cart);
+
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={t(locale, "shop.cart")}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={drawerId}
+        onClick={() => setOpen(true)}
+        className="relative flex size-11 items-center justify-center rounded-2xl text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/55"
+      >
+        <svg
+          className="size-6"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M6 7h15l-1.5 9h-12L5 4H2" />
+          <circle cx="9" cy="20" r="1.2" />
+          <circle cx="18" cy="20" r="1.2" />
+        </svg>
+        {total > 0 ? (
+          <span className="absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-[11px] font-semibold text-white">
+            {total}
+          </span>
+        ) : null}
+      </button>
+      <ShopCart open={open} onClose={() => setOpen(false)} drawerId={drawerId} />
+    </>
+  );
+}
 
 function ShopHeaderMenu() {
   const locale = useLocale();
@@ -156,20 +202,30 @@ function ShopHeaderMenu() {
   );
 }
 
-/** Brand mark + partner label. Brand is not a navigation link (no default plant / home). */
+/** Brand mark + partner label. Logo links to the main shop page. */
 export function PlantPageHeader({ knownPartner, showShopNav = false }: PlantPageHeaderProps) {
   const locale = useLocale();
   return (
-    <header className="mb-8 flex flex-row-reverse items-end justify-between gap-3" dir="ltr">
-      <img
-        src="/brand/cleaf-logo.png"
-        alt="Cleaf"
-        width={720}
-        height={242}
-        className="block h-7 w-auto shrink-0"
-      />
-      <div className="flex max-w-[70%] items-end gap-1">
+    <header
+      className="sticky top-0 z-40 mb-8 flex flex-row-reverse items-center justify-between gap-3 bg-background py-3"
+      dir="ltr"
+    >
+      <Link
+        href={routes.shop.index()}
+        aria-label={t(locale, "shop.nav.shop")}
+        className="shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/55"
+      >
+        <img
+          src="/brand/cleaf-logo.png"
+          alt="Cleaf"
+          width={720}
+          height={242}
+          className="block h-7 w-auto"
+        />
+      </Link>
+      <div className="flex max-w-[70%] items-center gap-1">
         {showShopNav ? <ShopHeaderMenu /> : null}
+        {showShopNav ? <ShopHeaderCart /> : null}
         {showShopNav && !knownPartner ? null : (
           <div className="flex flex-col items-start gap-1.5">
             {showShopNav ? null : <LanguageSwitcher />}

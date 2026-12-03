@@ -8,6 +8,7 @@ import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { FlowerPaymentStartError } from "@/components/checkout/FlowerPaymentStartError";
 import { FlowerPosScanRedirect } from "@/components/checkout/FlowerPosScanRedirect";
 import { PlantImageGallery } from "@/components/plant/PlantImageGallery";
+import { ShopSiteLink } from "@/components/plant/PlantPageContactLink";
 import { PlantPageHeader } from "@/components/plant/PlantPageHeader";
 import { getLocale } from "@/lib/getLocale";
 import { INTERNAL_COOKIE_NAME, isInternalAnalyticsSignal } from "@/lib/internalTraffic";
@@ -298,6 +299,9 @@ export default async function PosCheckoutPage({
               analyticsContext={analyticsContext}
             />
           </section>
+        </div>
+        <div className="flex w-full justify-center pt-2">
+          <ShopSiteLink />
         </div>
       </div>
     </main>

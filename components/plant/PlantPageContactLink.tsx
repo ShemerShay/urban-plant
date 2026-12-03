@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useLocale } from "@/components/locale/LocaleProvider";
 import { PUBLIC_INSTAGRAM_URL } from "@/lib/publicContact";
 import { t } from "@/lib/messages";
+import { DEFAULT_SHOP_ORIGIN, SHOP_HOST } from "@/lib/siteHosts";
 import { buildWhatsAppChatUrl } from "@/lib/whatsappContact";
 import { routes } from "@/lib/routes";
 
@@ -48,6 +49,8 @@ function IconAccessibility({ className }: { className?: string }) {
 
 interface PlantPageContactLinkProps {
   whatsAppMessage: string;
+  /** Optional public shop link shown below the icon row (POS / success surfaces). */
+  showShopSiteLink?: boolean;
 }
 
 const contactRowClassName =
@@ -59,38 +62,63 @@ const socialIconLinkClassName =
 const accessibilityLinkClassName =
   "text-brand-muted hover:text-brand inline-flex size-11 shrink-0 items-center justify-center rounded-xl transition focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/55 focus-visible:ring-offset-2";
 
+const shopSiteLinkClassName =
+  "text-caption text-brand-soft hover:text-brand inline-flex min-h-11 items-center justify-center rounded-xl px-3 py-2 font-medium underline-offset-4 transition hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/55 focus-visible:ring-offset-2";
+
+/** Public shop marketing link (cleaf.co.il). */
+export function ShopSiteLink({ className = "" }: { className?: string }) {
+  const locale = useLocale();
+  return (
+    <a
+      href={`${DEFAULT_SHOP_ORIGIN}/`}
+      target="_blank"
+      rel="noopener noreferrer"
+      className={`${shopSiteLinkClassName} ${className}`.trim()}
+    >
+      {SHOP_HOST}
+      <span className="sr-only">{t(locale, "common.opensNewTab")}</span>
+    </a>
+  );
+}
+
 /** In-page utility row: WhatsApp contact + subtle accessibility entry (not in the fixed CTA bar). */
-export function PlantPageContactLink({ whatsAppMessage }: PlantPageContactLinkProps) {
+export function PlantPageContactLink({
+  whatsAppMessage,
+  showShopSiteLink = false,
+}: PlantPageContactLinkProps) {
   const locale = useLocale();
   const href = buildWhatsAppChatUrl(whatsAppMessage);
 
   return (
-    <div className="mt-14 flex w-full shrink-0 items-center justify-center px-1">
-           <a
-        href={PUBLIC_INSTAGRAM_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={t(locale, "plant.contact.instagram")}
-        className={socialIconLinkClassName}
-      >
-        <IconInstagram className="size-5 shrink-0 text-[#E4405F]" />
-      </a>
-      <a href={href} target="_blank" rel="noopener noreferrer" className={contactRowClassName}>
-        <IconWhatsApp className="size-5 shrink-0 text-[#25D366]" />
-        <span className="min-w-0 break-words">
-          {t(locale, "plant.contact.ask")}
-          <span className="sr-only">{t(locale, "plant.contact.whatsappSr")}</span>
-        </span>
-      </a>
- 
-      <Link
-        href={routes.customer.accessibility()}
-        aria-label={t(locale, "plant.contact.a11yLabel")}
-        title={t(locale, "plant.contact.a11yTitle")}
-        className={accessibilityLinkClassName}
-      >
-        <IconAccessibility className="size-4" />
-      </Link>
+    <div className="mt-14 flex w-full shrink-0 flex-col items-center px-1">
+      <div className="flex w-full items-center justify-center">
+        <a
+          href={PUBLIC_INSTAGRAM_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t(locale, "plant.contact.instagram")}
+          className={socialIconLinkClassName}
+        >
+          <IconInstagram className="size-5 shrink-0 text-[#E4405F]" />
+        </a>
+        <a href={href} target="_blank" rel="noopener noreferrer" className={contactRowClassName}>
+          <IconWhatsApp className="size-5 shrink-0 text-[#25D366]" />
+          <span className="min-w-0 break-words">
+            {t(locale, "plant.contact.ask")}
+            <span className="sr-only">{t(locale, "plant.contact.whatsappSr")}</span>
+          </span>
+        </a>
+
+        <Link
+          href={routes.customer.accessibility()}
+          aria-label={t(locale, "plant.contact.a11yLabel")}
+          title={t(locale, "plant.contact.a11yTitle")}
+          className={accessibilityLinkClassName}
+        >
+          <IconAccessibility className="size-4" />
+        </Link>
+      </div>
+      {showShopSiteLink ? <ShopSiteLink className="mt-4" /> : null}
     </div>
   );
 }

@@ -1,6 +1,5 @@
 import { PlantPageContactLink } from "@/components/plant/PlantPageContactLink";
 import { PlantPageHeader } from "@/components/plant/PlantPageHeader";
-import { ShopCatalogBar } from "@/components/shop/ShopCatalogBar";
 import { ShopCatalogGrid } from "@/components/shop/ShopCatalogGrid";
 import { ShopPaymentReturnNotice } from "@/components/shop/ShopPaymentReturnNotice";
 import { readCatalogShopCards, sortCatalogShopCardsByAvailability } from "@/lib/catalogShop";
@@ -34,7 +33,6 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
       className="bg-background text-foreground mx-auto min-h-screen w-full max-w-5xl px-6 pt-10 pb-16"
     >
       <PlantPageHeader knownPartner="" showShopNav />
-      <ShopCatalogBar locale={locale} />
       <ShopPaymentReturnNotice
         locale={locale}
         paymentFailed={readParam(sp.paymentFailed)}

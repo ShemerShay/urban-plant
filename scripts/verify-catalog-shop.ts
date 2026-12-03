@@ -82,11 +82,18 @@ function assertShopWiring(): void {
   assert.match(shopPage, /readCatalogShopCards/);
   assert.match(shopPage, /sortCatalogShopCardsByAvailability/);
   assert.match(shopPage, /max-w-5xl/);
-  assert.match(shopPage, /ShopCatalogBar/);
+  assert.doesNotMatch(shopPage, /ShopCatalogBar/);
   const catalogBar = read("components/shop/ShopCatalogBar.tsx");
   assert.match(catalogBar, /shop\.back/);
   assert.match(catalogBar, /rtl:rotate-180/);
   assert.match(catalogBar, /routes\.shop\.index\(\)/);
+  assert.doesNotMatch(catalogBar, /shop\.cart/);
+  assert.doesNotMatch(catalogBar, /ShopCart/);
+  const shopHeader = read("components/plant/PlantPageHeader.tsx");
+  assert.match(shopHeader, /sticky top-0/);
+  assert.match(shopHeader, /shop\.cart/);
+  assert.match(shopHeader, /ShopCart/);
+  assert.match(shopHeader, /href=\{routes\.shop\.index\(\)\}/);
   assert.match(shopPage, /ShopCatalogGrid/);
   assert.doesNotMatch(shopPage, /href=\"\/cart\"/);
   assert.doesNotMatch(shopPage, /TrackProductView/);
@@ -182,7 +189,7 @@ function assertShopWiring(): void {
   assert.match(shopCardActions, /diameterCm=\{dimensionLine\.diameterCm\}/);
   assert.doesNotMatch(shopCardActions, /visiblePotDiameter|potDiameterLabel/);
   assert.match(shopCardActions, /ring-2 ring-brand ring-offset-1/);
-  assert.match(shopCardActions, /relative h-5 w-5 overflow-hidden rounded-md/);
+  assert.match(shopCardActions, /relative h-6 w-6 overflow-hidden rounded-md/);
   assert.match(shopCardActions, /extraPotCount/);
   assert.doesNotMatch(shopCardActions, /additionalVariantOptionCount/);
   assert.match(shopCardActions, /extraOptions > 0/);

@@ -1,15 +1,12 @@
-import type { Locale } from "@/lib/locale";
-
 interface PlantHeroProps {
-  locale: Locale;
   name: string;
-  subtitle: string;
+  /** Kept optional for call-site compatibility; not shown on customer plant pages. */
+  subtitle?: string;
   /** Catalog detail aligns with the size list. POS stays centered. */
   align?: "center" | "start";
 }
 
-export function PlantHero({ name, subtitle, align = "center" }: PlantHeroProps) {
-  const trimmedSubtitle = subtitle.trim();
+export function PlantHero({ name, align = "center" }: PlantHeroProps) {
   return (
     <section
       id="plant-hero"
@@ -20,9 +17,6 @@ export function PlantHero({ name, subtitle, align = "center" }: PlantHeroProps) 
       >
         {name}
       </h1>
-      {trimmedSubtitle ? (
-        <p className="text-body leading-relaxed text-neutral-500">{trimmedSubtitle}</p>
-      ) : null}
     </section>
   );
 }

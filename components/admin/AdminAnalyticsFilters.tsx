@@ -9,6 +9,7 @@ import { useLocale } from "@/components/locale/LocaleProvider";
 import { formatCm } from "@/lib/catalogDimensions";
 import type { Locale } from "@/lib/locale";
 import {
+  ANALYTICS_ONLINE_SHOP_SCOPE,
   analyticsQueryUrl,
   type AnalyticsFilterState,
   type AnalyticsInventoryFilter,
@@ -145,6 +146,9 @@ export function AdminAnalyticsFilters({
           }}
         >
           <option value="">{t(locale, "admin.analytics.scopeUrban")}</option>
+          <option value={ANALYTICS_ONLINE_SHOP_SCOPE}>
+            {t(locale, "admin.analytics.scopeOnlineShop")}
+          </option>
           {partners.map((partner) => (
             <option key={partner.id} value={partner.id}>
               {partner.name}

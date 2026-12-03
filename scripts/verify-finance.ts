@@ -41,9 +41,10 @@ async function main(): Promise<void> {
   assert.match(dashboard, /admin\.finance\.colTotalInvested/);
   assert.doesNotMatch(dashboard, /monthlyRevenue|monthly_revenue|setupCost|setup_cost/);
   const partnerPage = read("app/admin/partners/[partnerId]/page.tsx");
-  assert.match(partnerPage, /loadPartnerFinanceSummary/);
+  assert.doesNotMatch(partnerPage, /loadPartnerFinanceSummary/);
   assert.doesNotMatch(partnerPage, /loadFinanceView\(/);
-  assert.match(partnerPage, /data-partner-finance="summary"/);
+  assert.doesNotMatch(partnerPage, /data-partner-finance="summary"/);
+  assert.doesNotMatch(partnerPage, /PartnerFinanceSummary/);
   const financeStorage = read("lib/finance/storage.ts");
   assert.match(financeStorage, /loadFinanceFactsForPartner/);
   assert.match(financeStorage, /partner_id = \$\{trimmed\}/);

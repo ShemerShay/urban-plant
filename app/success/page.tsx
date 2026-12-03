@@ -3,6 +3,7 @@ import Image from "next/image";
 import { TrackPurchaseCompleted } from "@/components/analytics/TrackPurchaseCompleted";
 import { CustomerRecoveryActions } from "@/components/customer/CustomerRecoveryActions";
 import { RememberCustomerPath } from "@/components/customer/RememberCustomerPath";
+import { ShopSiteLink } from "@/components/plant/PlantPageContactLink";
 import { isValidOrderIdUuid } from "@/lib/cardcomPaymentStatus";
 import { getLocale } from "@/lib/getLocale";
 import { t } from "@/lib/messages";
@@ -258,6 +259,9 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
             : t(locale, "success.whatsapp", { plantName })
         }
       />
+      <div className="mt-4 flex w-full justify-center">
+        <ShopSiteLink />
+      </div>
     </main>
   );
 }

@@ -23,10 +23,17 @@ export type AnalyticsArea = "overall" | "logistics" | "financial";
 
 export const DEFAULT_ANALYTICS_AREA: AnalyticsArea = "overall";
 
+/** Sentinel `partner` query value for catalog / online-shop analytics scope. */
+export const ANALYTICS_ONLINE_SHOP_SCOPE = "online_shop";
+
 export type AnalyticsFilterState = {
   inventoryType: AnalyticsInventoryFilter;
   dateFilter: DateFilterValue;
-  /** `partners.id`. Null is Urban Plant scope. */
+  /**
+   * Null is Cleaf (all channels).
+   * `online_shop` is catalog-only.
+   * Any other value is `partners.id`.
+   */
   partnerId: string | null;
   /**
    * `all` keeps every sale. `none` is a stored pot id of null.
@@ -35,6 +42,15 @@ export type AnalyticsFilterState = {
   pot: string;
   area: AnalyticsArea;
 };
+
+export function isAnalyticsOnlineShopScope(partnerId: string | null | undefined): boolean {
+  return partnerId === ANALYTICS_ONLINE_SHOP_SCOPE;
+}
+
+/** Real partner brand — not Cleaf and not online shop. */
+export function isAnalyticsPartnerScope(partnerId: string | null | undefined): boolean {
+  return typeof partnerId === "string" && partnerId !== "" && !isAnalyticsOnlineShopScope(partnerId);
+}
 
 const ANALYTICS_POT_UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -58,7 +74,9 @@ export function parseAnalyticsArea(raw: string | undefined | null): AnalyticsAre
 
 export function parseAnalyticsPartnerId(raw: string | undefined | null): string | null {
   const value = (raw ?? "").trim();
-  return value || null;
+  if (!value) return null;
+  if (value === ANALYTICS_ONLINE_SHOP_SCOPE) return ANALYTICS_ONLINE_SHOP_SCOPE;
+  return value;
 }
 
 export function parseAnalyticsInventoryType(

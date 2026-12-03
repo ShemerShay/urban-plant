@@ -112,7 +112,6 @@ export function ShopPlantDetail({
   const [justAdded, setJustAdded] = useState(false);
 
   const name = localizedPlantText(locale, plant.name, plant.nameHe);
-  const subtitle = localizedPlantText(locale, plant.subtitle, plant.subtitleHe);
   const description = localizedPlantText(locale, plant.description, plant.descriptionHe);
   const water = localizedPlantText(locale, plant.water, plant.waterHe);
   const showCare = Boolean(plant.light && water);
@@ -221,7 +220,7 @@ export function ShopPlantDetail({
           plant.images.length > 0 ? "mt-8" : ""
         }`}
       >
-        <PlantHero locale={locale} name={name} subtitle={subtitle} />
+        <PlantHero name={name} />
 
         {selectedSize ? (
           <>

@@ -2,6 +2,11 @@ import "server-only";
 
 import type { AnalyticsFilterState, AnalyticsInventoryFilter } from "@/lib/analytics/analyticsQuery";
 import {
+  isAnalyticsOnlineShopScope,
+  isAnalyticsPartnerScope,
+  type AnalyticsArea,
+} from "@/lib/analytics/analyticsQuery";
+import {
   getNeonPurchaseAnalytics,
   listAnalyticsLocations,
   listPlantIdsByInventoryType,
@@ -11,7 +16,6 @@ import {
   type PotPerformance,
 } from "@/lib/analytics/neonPurchases";
 import { sql } from "@/lib/db";
-import type { AnalyticsArea } from "@/lib/analytics/analyticsQuery";
 import { ANALYTICS_EVENTS } from "@/lib/analyticsEvents";
 import {
   BUSINESS_TIME_ZONE,
@@ -72,7 +76,7 @@ export type BusinessAnalyticsSnapshot = {
   catalogVisitors: number | null;
   catalogSessions: number | null;
   inventoryTypeFallback: "plants";
-  /** Scan-level: pos_scan events with a later-or-equal purchase_completed in the same session and spot. */
+  /** Unique scanners → purchases: Neon purchases / PostHog unique scanners. Null for online shop. */
   scanToCheckoutPercent: number | null;
   scansOverTime: AnalyticsTimePoint[];
   /** Set when the series HogQL query failed — not the same as zero scans. */
@@ -482,7 +486,6 @@ async function loadBusinessAnalyticsInner(
   const timeFilter = `timestamp >= ${hogqlDateTime(bounds.startInclusive)} AND timestamp < ${hogqlDateTime(bounds.endExclusive)}`;
   const bucketExpr = hogqlTimeBucketExpr(granularity);
   const scan = ANALYTICS_EVENTS.posScan;
-  const purchase = ANALYTICS_EVENTS.purchaseCompleted;
 
   const neonPromise = getNeonPurchaseAnalytics({
     startInclusive: bounds.startInclusive,
@@ -590,10 +593,12 @@ async function loadBusinessAnalyticsInner(
       ? "1 = 1"
       : hogqlInventoryPredicate(filters.inventoryType, plantIdsResult.ids);
   const customerScope = posthogCustomerScope(internalIdsResult.ids);
+  const onlineShopScope = isAnalyticsOnlineShopScope(filters.partnerId);
+  const partnerScope = isAnalyticsPartnerScope(filters.partnerId);
   const partnerLocations = locationsResult.ok
     ? locationsResult.rows.filter((row) => row.partnerId === filters.partnerId)
     : [];
-  const locationPredicate = filters.partnerId
+  const locationPredicate = partnerScope
     ? hogqlLocationPredicate(locationsResult.ok ? partnerLocations.map((row) => row.locationId) : [])
     : "1 = 1";
   const locationById = new Map(
@@ -601,48 +606,36 @@ async function loadBusinessAnalyticsInner(
   );
 
   const potScans =
-    filters.pot === "all"
+    filters.pot === "all" || onlineShopScope
       ? { predicate: "1 = 1", limited: false }
       : await loadPotScanPredicate(filters, bounds);
   const potScanPredicate = potScans.predicate;
 
-  /** Overall consumes KPI conversion only; Logistics consumes the full PostHog suite. */
-  const needKpis = !potScans.limited;
-  const needSeries = filters.area === "logistics" && !potScans.limited;
-  const needBreakdowns = filters.area === "logistics" && !potScans.limited;
-  const needFunnel = filters.area === "logistics" && !potScans.limited;
+  /** Overall consumes KPI scans; Logistics consumes the full PostHog suite. Online shop has no POS scans. */
+  const needKpis = !potScans.limited && !onlineShopScope;
+  const needSeries = filters.area === "logistics" && !potScans.limited && !onlineShopScope;
+  const needBreakdowns = filters.area === "logistics" && !potScans.limited && !onlineShopScope;
+  const needFunnel = filters.area === "logistics" && !potScans.limited && !onlineShopScope;
   const needVisitors =
     filters.area === "logistics" &&
     filters.inventoryType !== "flowers" &&
-    filters.partnerId == null &&
+    !partnerScope &&
     filters.pot === "all";
   const needCatalogFunnel =
-    filters.area === "logistics" && filters.partnerId == null && filters.pot === "all";
+    filters.area === "logistics" && !partnerScope && filters.pot === "all";
 
-  // Scan-level: a pos_scan converts if a purchase_completed exists in the same
-  // $session_id + pos_spot_id with timestamp >= the scan.
+  // Unique scanners for conversion denominator (purchases come from Neon).
   const kpisSql = `
 SELECT
   count() AS total_scans,
-  uniq(distinct_id) AS unique_scanners,
-  countIf(max_purchase_ts >= timestamp) AS converted
-FROM (
-  SELECT
-    event,
-    distinct_id,
-    timestamp,
-    maxIf(timestamp, event = '${purchase}') OVER (
-      PARTITION BY $session_id, toString(properties.pos_spot_id)
-    ) AS max_purchase_ts
-  FROM events
-  WHERE ${timeFilter}
-    AND ${customerScope}
-    AND ${inventoryPredicate}
-    AND ${locationPredicate}
-    AND ${potScanPredicate}
-    AND event IN ('${scan}', '${purchase}')
-)
-WHERE event = '${scan}'
+  uniq(distinct_id) AS unique_scanners
+FROM events
+WHERE ${timeFilter}
+  AND ${customerScope}
+  AND ${inventoryPredicate}
+  AND ${locationPredicate}
+  AND ${potScanPredicate}
+  AND event = '${scan}'
 `.trim();
 
   const seriesSql = `
@@ -830,15 +823,20 @@ WHERE ${timeFilter}
 
   let totalScans: number | null = null;
   let uniqueScanners: number | null = null;
-  let scanToCheckoutPercent: number | null = null;
   if (kpis.ok && kpis.data.results[0]) {
     const row = kpis.data.results[0];
     totalScans = hogqlRowNumber(row, 0);
     uniqueScanners = hogqlRowNumber(row, 1);
-    const converted = hogqlRowNumber(row, 2);
-    scanToCheckoutPercent =
-      totalScans > 0 ? Math.round((converted / totalScans) * 1000) / 10 : 0;
   }
+
+  // Unique scans → purchases. Online shop has no POS unique-scan denominator.
+  const scanToCheckoutPercent = onlineShopScope
+    ? null
+    : uniqueScanners == null || neonFields.purchases == null
+      ? null
+      : uniqueScanners > 0
+        ? Math.round((neonFields.purchases / uniqueScanners) * 1000) / 10
+        : 0;
 
   const scansOverTime: AnalyticsTimePoint[] = series.ok
     ? series.data.results.map((row) => ({
@@ -882,9 +880,7 @@ WHERE ${timeFilter}
   const catalogCheckoutStarted =
     catalogFunnel?.ok && catalogFunnel.data.results[0]
       ? hogqlRowNumber(catalogFunnel.data.results[0], 0)
-      : filters.partnerId
-        ? null
-        : null;
+      : null;
   const catalogPaymentStarted =
     catalogFunnel?.ok && catalogFunnel.data.results[0]
       ? hogqlRowNumber(catalogFunnel.data.results[0], 1)
@@ -911,8 +907,8 @@ WHERE ${timeFilter}
     scansOverTimeError,
     potScansLimited: potScans.limited,
     topPlantsByScans: topNamedCounts(plantBuckets, 20),
-    scansByPartner: filters.partnerId ? [] : topNamedCounts(partnerBuckets, 20),
-    scansByLocation: filters.partnerId ? topNamedCounts(locationBuckets, 20) : [],
+    scansByPartner: partnerScope ? [] : topNamedCounts(partnerBuckets, 20),
+    scansByLocation: partnerScope ? topNamedCounts(locationBuckets, 20) : [],
     scansByPocket: topNamedCounts(pocketBuckets, 20),
     posthogError,
     neonError,
@@ -931,7 +927,7 @@ async function loadPotScanPredicate(
   bounds: { startInclusive: Date; endExclusive: Date },
 ): Promise<{ predicate: string; limited: boolean }> {
   const typeParam = filters.inventoryType === "all" ? null : filters.inventoryType;
-  const partnerId = filters.partnerId;
+  const partnerId = isAnalyticsPartnerScope(filters.partnerId) ? filters.partnerId : null;
   const potId = filters.pot === "none" ? null : filters.pot;
   const startIso = bounds.startInclusive.toISOString();
   const endIso = bounds.endExclusive.toISOString();

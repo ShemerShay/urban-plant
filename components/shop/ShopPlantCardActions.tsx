@@ -232,8 +232,8 @@ export function ShopPlantCardActions({
               onClick={() => setSelectedVariantId(visiblePot.id)}
               className={`${choiceFocusClass} ${
                 resolved?.sellableVariantId === visiblePot.id
-                  ? "relative h-5 w-5 overflow-hidden rounded-md bg-neutral-100 ring-2 ring-brand ring-offset-1"
-                  : "relative h-5 w-5 overflow-hidden rounded-md border border-black/15 bg-neutral-100"
+                  ? "relative h-6 w-6 overflow-hidden rounded-md bg-neutral-100 ring-2 ring-brand ring-offset-1"
+                  : "relative h-6 w-6 overflow-hidden rounded-md border border-black/15 bg-neutral-100"
               }`}
             >
               {visiblePot.potImage ? (
@@ -242,7 +242,7 @@ export function ShopPlantCardActions({
                   alt=""
                   fill
                   className="object-cover"
-                  sizes="20px"
+                  sizes="24px"
                 />
               ) : null}
             </button>

@@ -1,5 +1,8 @@
 import { AdminAnalyticsDashboard } from "@/components/admin/AdminAnalyticsDashboard";
-import { parseAnalyticsFilterState } from "@/lib/analytics/analyticsQuery";
+import {
+  ANALYTICS_ONLINE_SHOP_SCOPE,
+  parseAnalyticsFilterState,
+} from "@/lib/analytics/analyticsQuery";
 import { loadBusinessAnalytics } from "@/lib/analytics/businessAnalytics";
 import { getLocale } from "@/lib/getLocale";
 import { readPartners } from "@/lib/partnerStorage";
@@ -32,12 +35,16 @@ export default async function AdminAnalyticsPage({ searchParams }: AdminAnalytic
   ]);
   const requestedPartner = firstParam(sp.partner)?.trim() ?? "";
   const selectedPartner = partners.find((partner) => partner.id === requestedPartner) ?? null;
+  const partnerScope =
+    requestedPartner === ANALYTICS_ONLINE_SHOP_SCOPE
+      ? ANALYTICS_ONLINE_SHOP_SCOPE
+      : selectedPartner?.id;
   const requested = parseAnalyticsFilterState({
     inventoryType: firstParam(sp.inventoryType),
     date: firstParam(sp.date),
     from: firstParam(sp.from),
     to: firstParam(sp.to),
-    partner: selectedPartner?.id,
+    partner: partnerScope,
     pot: firstParam(sp.pot),
     area: firstParam(sp.area),
   });

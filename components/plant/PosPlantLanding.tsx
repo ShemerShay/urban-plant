@@ -42,7 +42,6 @@ export async function PosPlantLanding({ spotSlug }: { spotSlug: string }) {
 
   const partnerName = knownPartner?.name?.trim() ?? "";
   const displayName = localizedPlantText(locale, plant.name, plant.nameHe);
-  const displaySubtitle = localizedPlantText(locale, plant.subtitle, plant.subtitleHe);
   const displayDescription = localizedPlantText(
     locale,
     plant.description,
@@ -92,7 +91,7 @@ export async function PosPlantLanding({ spotSlug }: { spotSlug: string }) {
         </div>
 
         <div className="mt-10 w-full">
-          <PlantHero locale={locale} name={displayName} subtitle={displaySubtitle} />
+          <PlantHero name={displayName} />
         </div>
 
         <p
@@ -138,7 +137,7 @@ export async function PosPlantLanding({ spotSlug }: { spotSlug: string }) {
         </p>
       </div>
 
-      <PlantPageContactLink whatsAppMessage={whatsAppMessage} />
+      <PlantPageContactLink whatsAppMessage={whatsAppMessage} showShopSiteLink />
 
       <FixedBottomCTA
         href={posSpotCheckoutPath(posSpot.spotSlug)}

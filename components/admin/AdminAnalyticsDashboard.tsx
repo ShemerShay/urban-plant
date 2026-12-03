@@ -4,7 +4,12 @@ import {
   AdminAnalyticsFilters,
   type AnalyticsPotChoice,
 } from "@/components/admin/AdminAnalyticsFilters";
-import { analyticsQueryUrl, type AnalyticsArea } from "@/lib/analytics/analyticsQuery";
+import {
+  analyticsQueryUrl,
+  isAnalyticsOnlineShopScope,
+  isAnalyticsPartnerScope,
+  type AnalyticsArea,
+} from "@/lib/analytics/analyticsQuery";
 import type { BusinessAnalyticsSnapshot } from "@/lib/analytics/businessAnalytics";
 import { formatInstantInBusinessTimeZone } from "@/lib/dateFilter";
 import type { Locale } from "@/lib/locale";
@@ -366,22 +371,35 @@ function OverallSection({
   purchasesLabel: string;
   showInventorySplit: boolean;
 }) {
-  const partnerScope = data.partnerId != null;
+  const partnerScope = isAnalyticsPartnerScope(data.partnerId);
+  const onlineShopScope = isAnalyticsOnlineShopScope(data.partnerId);
   return (
     <div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard
-          label={t(locale, "admin.analytics.totalScans")}
-          value={formatNumber(data.totalScans, locale)}
-        />
-        <KpiCard
-          label={t(locale, "admin.analytics.uniqueScans")}
-          value={formatNumber(data.uniqueScanners, locale)}
-        />
+        {onlineShopScope ? null : (
+          <>
+            <KpiCard
+              label={t(locale, "admin.analytics.totalScans")}
+              value={formatNumber(data.totalScans, locale)}
+            />
+            <KpiCard
+              label={t(locale, "admin.analytics.uniqueScans")}
+              value={formatNumber(data.uniqueScanners, locale)}
+            />
+          </>
+        )}
         <KpiCard
           label={t(locale, "admin.analytics.purchases")}
           value={formatNumber(data.purchases, locale)}
+          hint={t(locale, "admin.analytics.purchasesHint")}
         />
+        {onlineShopScope ? (
+          <KpiCard
+            label={t(locale, "admin.analytics.units")}
+            value={formatNumber(data.units, locale)}
+            hint={t(locale, "admin.analytics.unitsHint")}
+          />
+        ) : null}
         <KpiCard
           label={t(locale, "admin.analytics.revenue")}
           value={formatMoney(data.revenue, locale)}
@@ -390,7 +408,7 @@ function OverallSection({
           label={t(locale, "admin.analytics.averageOrderValue")}
           value={formatMoney(data.averageOrderValue, locale)}
         />
-        {partnerScope ? null : (
+        {partnerScope || onlineShopScope ? null : (
           <>
             <KpiCard
               label={t(locale, "admin.analytics.purchasesCatalog")}
@@ -414,10 +432,12 @@ function OverallSection({
             />
           </>
         ) : null}
-        <KpiCard
-          label={t(locale, "admin.analytics.scanToCheckout")}
-          value={formatPercent(data.scanToCheckoutPercent)}
-        />
+        {onlineShopScope ? null : (
+          <KpiCard
+            label={t(locale, "admin.analytics.scanToCheckout")}
+            value={formatPercent(data.scanToCheckoutPercent)}
+          />
+        )}
       </div>
       {showInventorySplit &&
       data.purchasesMissingCatalog != null &&
@@ -454,7 +474,7 @@ function OverallSection({
             locale={locale}
           />
         </SectionCard>
-        {partnerScope ? null : (
+        {partnerScope || onlineShopScope ? null : (
           <SectionCard
             title={t(locale, "admin.analytics.purchasesByPartner")}
             empty={data.purchasesByPartner.length === 0}
@@ -494,17 +514,27 @@ function LogisticsSection({
   emptyMessage: string;
   scansLabel: string;
 }) {
-  const partnerScope = data.partnerId != null;
+  const partnerScope = isAnalyticsPartnerScope(data.partnerId);
+  const onlineShopScope = isAnalyticsOnlineShopScope(data.partnerId);
   return (
     <div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard
-          label={t(locale, "admin.analytics.scanToCheckout")}
-          value={formatPercent(data.scanToCheckoutPercent)}
-        />
+        {onlineShopScope ? (
+          <KpiCard
+            label={t(locale, "admin.analytics.purchases")}
+            value={formatNumber(data.purchases, locale)}
+            hint={t(locale, "admin.analytics.purchasesHint")}
+          />
+        ) : (
+          <KpiCard
+            label={t(locale, "admin.analytics.scanToCheckout")}
+            value={formatPercent(data.scanToCheckoutPercent)}
+          />
+        )}
         <KpiCard
           label={t(locale, "admin.analytics.units")}
           value={formatNumber(data.units, locale)}
+          hint={onlineShopScope ? t(locale, "admin.analytics.unitsHint") : undefined}
         />
         <KpiCard
           label={t(locale, "admin.analytics.failedAttempts")}
@@ -529,54 +559,70 @@ function LogisticsSection({
         )}
       </div>
       <div className="mt-6 space-y-4">
-        <SectionCard
-          title={t(locale, "admin.analytics.scansOverTime")}
-          empty={data.scansOverTimeError != null || data.scansOverTime.length === 0}
-          emptyMessage={
-            data.scansOverTimeError != null
-              ? t(locale, "admin.analytics.scansOverTimeUnavailable")
-              : emptyMessage
-          }
-        >
-          <ScansOverTimeChart
-            points={data.scansOverTime}
-            granularity={data.timeGranularity}
-            locale={locale}
-          />
-        </SectionCard>
-        <div className="grid gap-4 md:grid-cols-2">
-          <SectionCard
-            title={t(locale, "admin.analytics.topProductsScans")}
-            empty={data.topPlantsByScans.length === 0}
-            emptyMessage={emptyMessage}
-          >
-            <NamedCountTable rows={data.topPlantsByScans} countLabel={scansLabel} locale={locale} />
-          </SectionCard>
-          {partnerScope ? (
+        {onlineShopScope ? null : (
+          <>
             <SectionCard
-              title={t(locale, "admin.analytics.scansByLocation")}
-              empty={data.scansByLocation.length === 0}
+              title={t(locale, "admin.analytics.scansOverTime")}
+              empty={data.scansOverTimeError != null || data.scansOverTime.length === 0}
+              emptyMessage={
+                data.scansOverTimeError != null
+                  ? t(locale, "admin.analytics.scansOverTimeUnavailable")
+                  : emptyMessage
+              }
+            >
+              <ScansOverTimeChart
+                points={data.scansOverTime}
+                granularity={data.timeGranularity}
+                locale={locale}
+              />
+            </SectionCard>
+            <div className="grid gap-4 md:grid-cols-2">
+              <SectionCard
+                title={t(locale, "admin.analytics.topProductsScans")}
+                empty={data.topPlantsByScans.length === 0}
+                emptyMessage={emptyMessage}
+              >
+                <NamedCountTable
+                  rows={data.topPlantsByScans}
+                  countLabel={scansLabel}
+                  locale={locale}
+                />
+              </SectionCard>
+              {partnerScope ? (
+                <SectionCard
+                  title={t(locale, "admin.analytics.scansByLocation")}
+                  empty={data.scansByLocation.length === 0}
+                  emptyMessage={emptyMessage}
+                >
+                  <NamedCountTable
+                    rows={data.scansByLocation}
+                    countLabel={scansLabel}
+                    locale={locale}
+                  />
+                </SectionCard>
+              ) : (
+                <SectionCard
+                  title={t(locale, "admin.analytics.scansByPartner")}
+                  empty={data.scansByPartner.length === 0}
+                  emptyMessage={emptyMessage}
+                >
+                  <NamedCountTable
+                    rows={data.scansByPartner}
+                    countLabel={scansLabel}
+                    locale={locale}
+                  />
+                </SectionCard>
+              )}
+            </div>
+            <SectionCard
+              title={t(locale, "admin.analytics.scansByPocket")}
+              empty={data.scansByPocket.length === 0}
               emptyMessage={emptyMessage}
             >
-              <NamedCountTable rows={data.scansByLocation} countLabel={scansLabel} locale={locale} />
+              <NamedCountTable rows={data.scansByPocket} countLabel={scansLabel} locale={locale} />
             </SectionCard>
-          ) : (
-            <SectionCard
-              title={t(locale, "admin.analytics.scansByPartner")}
-              empty={data.scansByPartner.length === 0}
-              emptyMessage={emptyMessage}
-            >
-              <NamedCountTable rows={data.scansByPartner} countLabel={scansLabel} locale={locale} />
-            </SectionCard>
-          )}
-        </div>
-        <SectionCard
-          title={t(locale, "admin.analytics.scansByPocket")}
-          empty={data.scansByPocket.length === 0}
-          emptyMessage={emptyMessage}
-        >
-          <NamedCountTable rows={data.scansByPocket} countLabel={scansLabel} locale={locale} />
-        </SectionCard>
+          </>
+        )}
         {partnerScope ? (
           <SectionCard
             title={t(locale, "admin.analytics.purchasesByLocation")}
@@ -605,7 +651,8 @@ function FinancialSection({
   locale: Locale;
   emptyMessage: string;
 }) {
-  const partnerScope = data.partnerId != null;
+  const partnerScope = isAnalyticsPartnerScope(data.partnerId);
+  const onlineShopScope = isAnalyticsOnlineShopScope(data.partnerId);
   return (
     <div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -616,12 +663,20 @@ function FinancialSection({
         <KpiCard
           label={t(locale, "admin.analytics.purchases")}
           value={formatNumber(data.purchases, locale)}
+          hint={onlineShopScope ? t(locale, "admin.analytics.purchasesHint") : undefined}
         />
+        {onlineShopScope ? (
+          <KpiCard
+            label={t(locale, "admin.analytics.units")}
+            value={formatNumber(data.units, locale)}
+            hint={t(locale, "admin.analytics.unitsHint")}
+          />
+        ) : null}
         <KpiCard
           label={t(locale, "admin.analytics.averageOrderValue")}
           value={formatMoney(data.averageOrderValue, locale)}
         />
-        {partnerScope ? null : (
+        {partnerScope || onlineShopScope ? null : (
           <>
             <KpiCard
               label={t(locale, "admin.analytics.revenueCatalog")}
@@ -634,7 +689,7 @@ function FinancialSection({
           </>
         )}
       </div>
-      {partnerScope ? null : (
+      {partnerScope || onlineShopScope ? null : (
       <div className="mt-6 space-y-4">
           <SectionCard
             title={t(locale, "admin.analytics.revenueByPartner")}

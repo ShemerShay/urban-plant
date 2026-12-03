@@ -46,11 +46,11 @@ function assertCartWiring(): void {
   assert.equal(existsSync(join(root, "app/cart/page.tsx")), false);
 
   const bar = read("components/shop/ShopCatalogBar.tsx");
-  assert.match(bar, /catalogCartTotalQuantity/);
-  assert.match(bar, /ShopCart/);
   assert.match(bar, /shop\.back/);
   assert.match(bar, /rtl:rotate-180/);
-  assert.match(bar, /aria-haspopup=\"dialog\"/);
+  assert.doesNotMatch(bar, /catalogCartTotalQuantity/);
+  assert.doesNotMatch(bar, /ShopCart/);
+  assert.doesNotMatch(bar, /aria-haspopup=\"dialog\"/);
   assert.doesNotMatch(bar, /href=\"\/cart\"/);
   assert.doesNotMatch(bar, /routes\.shop\.cart/);
 
@@ -84,7 +84,10 @@ function assertCartWiring(): void {
   assert.doesNotMatch(shopReads, /applyInventoryDelta/);
 
   const header = read("components/plant/PlantPageHeader.tsx");
-  assert.doesNotMatch(header, /shop\.cart/);
+  assert.match(header, /shop\.cart/);
+  assert.match(header, /ShopCart/);
+  assert.match(header, /catalogCartTotalQuantity/);
+  assert.match(header, /aria-haspopup=\"dialog\"/);
   assert.doesNotMatch(header, /routes\.shop\.cart/);
 
   const posLanding = read("components/plant/PosPlantLanding.tsx");

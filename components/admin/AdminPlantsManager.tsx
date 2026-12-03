@@ -11,6 +11,7 @@ import { adminCheckboxClassName } from "@/components/admin/shared/adminSelection
 import { useLocale } from "@/components/locale/LocaleProvider";
 import { displayApiError, lightLabel, yesNoLabel } from "@/lib/displayLabels";
 import { t } from "@/lib/messages";
+import { localizedPlantText } from "@/lib/plantDisplay";
 import { routes } from "@/lib/routes";
 import type { InventoryType } from "@/lib/inventoryType";
 import type { LightLevel, PlantProduct } from "@/lib/types";
@@ -522,25 +523,16 @@ function PlantDetailView({ plant }: { plant: PlantProduct }) {
 
   return (
     <div>
-      <PlantImagesRow images={plant.images} name={plant.name} />
+      <PlantImagesRow
+        images={plant.images}
+        name={localizedPlantText(locale, plant.name, plant.nameHe)}
+      />
       <dl className="grid gap-2 text-sm">
       <div className="flex flex-wrap gap-x-2">
         <dt className="font-medium text-slate-500">{t(locale, "admin.common.name")}</dt>
-        <dd className="text-slate-900">{plant.name}</dd>
+        <dd className="text-slate-900">{localizedPlantText(locale, plant.name, plant.nameHe)}</dd>
       </div>
-      {plant.inventoryType !== "flowers" ? (
-        <div className="flex flex-wrap gap-x-2">
-          <dt className="font-medium text-slate-500">
-            {t(locale, "admin.plants.catalogPublished")}
-          </dt>
-          <dd className="text-slate-900">
-            {plant.catalogPublished
-              ? t(locale, "admin.plants.catalogPublishedBadge")
-              : t(locale, "admin.plants.catalogUnpublishedBadge")}
-          </dd>
-        </div>
-      ) : null}
-      {plant.nameHe ? (
+      {plant.nameHe && locale !== "he" ? (
         <div className="flex flex-wrap gap-x-2">
           <dt className="font-medium text-slate-500">{t(locale, "admin.plants.nameHe")}</dt>
           <dd className="text-slate-900" dir="rtl">
@@ -554,13 +546,15 @@ function PlantDetailView({ plant }: { plant: PlantProduct }) {
           <dd className="text-slate-900">{plant.family}</dd>
         </div>
       ) : null}
-      {plant.subtitle ? (
+      {localizedPlantText(locale, plant.subtitle, plant.subtitleHe) ? (
       <div className="flex flex-wrap gap-x-2">
         <dt className="font-medium text-slate-500">{t(locale, "admin.plants.subtitle")}</dt>
-        <dd className="text-slate-900">{plant.subtitle}</dd>
+        <dd className="text-slate-900">
+          {localizedPlantText(locale, plant.subtitle, plant.subtitleHe)}
+        </dd>
       </div>
       ) : null}
-      {plant.subtitleHe ? (
+      {plant.subtitleHe && locale !== "he" ? (
         <div className="flex flex-wrap gap-x-2">
           <dt className="font-medium text-slate-500">{t(locale, "admin.plants.subtitleHe")}</dt>
           <dd className="text-slate-900" dir="rtl">
@@ -747,23 +741,10 @@ function AdminPlantCard({
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-base font-semibold text-emerald-950">
-              {plant.name}
+              {localizedPlantText(locale, plant.name, plant.nameHe)}
             </span>
-            <span className="mt-0.5 block truncate text-sm text-slate-600">{plant.subtitle}</span>
-            <span className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-              {plant.inventoryType !== "flowers" ? (
-                <span
-                  className={
-                    plant.catalogPublished
-                      ? "rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800"
-                      : "rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600"
-                  }
-                >
-                  {plant.catalogPublished
-                    ? t(locale, "admin.plants.catalogPublishedBadge")
-                    : t(locale, "admin.plants.catalogUnpublishedBadge")}
-                </span>
-              ) : null}
+            <span className="mt-0.5 block truncate text-sm text-slate-600">
+              {localizedPlantText(locale, plant.subtitle, plant.subtitleHe)}
             </span>
           </span>
           <IconChevron className="h-5 w-5 shrink-0 text-slate-500" open={isOpen} />
@@ -789,7 +770,9 @@ function AdminPlantCard({
                 onStartEdit();
               }}
               className="flex w-12 shrink-0 items-center justify-center text-slate-700 transition hover:bg-slate-50"
-              aria-label={t(locale, "admin.plants.editAria", { name: plant.name })}
+              aria-label={t(locale, "admin.plants.editAria", {
+                name: localizedPlantText(locale, plant.name, plant.nameHe),
+              })}
             >
               <IconPencil className="h-5 w-5" />
             </button>
@@ -845,7 +828,9 @@ function AdminPlantCard({
       <AdminConfirmDialog
         open={deleteOpen}
         title={t(locale, "admin.plants.deleteTitle")}
-        message={t(locale, "admin.plants.deleteMessage", { name: plant.name })}
+        message={t(locale, "admin.plants.deleteMessage", {
+          name: localizedPlantText(locale, plant.name, plant.nameHe),
+        })}
         confirmLabel={t(locale, "admin.plants.deleteConfirm")}
         destructive
         busy={deleteBusy}
