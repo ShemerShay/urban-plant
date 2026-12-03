@@ -183,8 +183,8 @@ function buildPlan(rows: CatalogRow[]): {
     planMatch(
       findUnique(
         rows,
-        (r) => he(r).includes("סקנדנס מגוון") && size(r, "S"),
-        "סקנדנס מגוון / S",
+        (r) => he(r).includes("סקנדנס מגוון") && size(r, "M"),
+        "סקנדנס מגוון / M",
       ),
       "סקנדנס מגוון קע.20",
       35.4,
