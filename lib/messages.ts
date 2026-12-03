@@ -68,10 +68,8 @@ const en = {
   "plant.contact.instagram": "Cleaf on Instagram (opens in a new tab)",
   "plant.contact.a11yLabel": "Accessibility statement",
   "plant.contact.a11yTitle": "Accessibility",
-  "plant.whatsapp.withPartner":
-    "Hi Cleaf — I have a question about “{plantName}” at {partnerName}.",
-  "plant.whatsapp.withoutPartner":
-    "Hi Cleaf — I have a question about “{plantName}”.",
+  "plant.whatsapp.withPartner": "היי Cleaf🪴 יש לי שאלה",
+  "plant.whatsapp.withoutPartner": "היי Cleaf🪴 יש לי שאלה",
 
   "checkout.back": "Back to plant",
   "checkout.ordering": "You are ordering",
@@ -156,9 +154,8 @@ const en = {
   "success.line.flowers": "Pickup",
   "success.returnPlant": "Return to plant",
   "success.returnPlant.flowers": "Back to flowers",
-  "success.whatsapp":
-    "Hi Cleaf — I have a question about my order for “{plantName}”.",
-  "success.whatsapp.flowers": "Hi Cleaf — I have a question about my flower order.",
+  "success.whatsapp": "היי Cleaf🪴 יש לי שאלה",
+  "success.whatsapp.flowers": "היי Cleaf🪴 יש לי שאלה",
 
   "payment.verify.invalidTitle": "We couldn’t verify this payment",
   "payment.verify.timeoutTitle": "Payment verification is taking longer than expected",
@@ -750,7 +747,8 @@ const en = {
   "about.where.p5":
     "We're starting with the plants and places we love, with the ambition to create something that reaches far beyond the city where we began.",
   "about.signature": "Plants, people, and places.",
-  "shop.whatsapp": "Hi Cleaf — I have a question about a plant in the shop.",
+  "shop.whatsapp": "היי Cleaf🪴 יש לי שאלה",
+  "shop.siteLink.catalog": "Our full catalog",
   "shop.empty": "No plants are published yet.",
   "shop.unavailable": "Unavailable",
   "shop.inStock": "In stock",
@@ -1188,15 +1186,13 @@ const he: { [K in keyof typeof en]: string } = {
   "plant.contact.instagram": "Cleaf באינסטגרם (נפתח בכרטיסייה חדשה)",
   "plant.contact.a11yLabel": "הצהרת נגישות",
   "plant.contact.a11yTitle": "נגישות",
-  "plant.whatsapp.withPartner":
-    "שלום Cleaf — יש לי שאלה לגבי \"{plantName}\" ב{partnerName}.",
-  "plant.whatsapp.withoutPartner":
-    "שלום Cleaf — יש לי שאלה לגבי \"{plantName}\".",
+  "plant.whatsapp.withPartner": "היי Cleaf🪴 יש לי שאלה",
+  "plant.whatsapp.withoutPartner": "היי Cleaf🪴 יש לי שאלה",
 
   "checkout.back": "חזרה לדף הצמח",
   "checkout.ordering": "אתם מזמינים",
   "checkout.ordering.flowers": "אתם מזמינים פרחים",
-  "checkout.plant.withPot": "{name} והכד שאיתו",
+  "checkout.plant.withPot": "{name} והכד שלו",
   "checkout.plant.size": "גודל {size}",
   "checkout.plant.pot": "{pot} {size}",
   "checkout.plant.color": "צבע: {color}",
@@ -1273,9 +1269,8 @@ const he: { [K in keyof typeof en]: string } = {
   "success.line.flowers": "איסוף",
   "success.returnPlant": "חזרה לצמח",
   "success.returnPlant.flowers": "חזרה לפרחים",
-  "success.whatsapp":
-    "שלום Cleaf — יש לי שאלה לגבי ההזמנה שלי עבור \"{plantName}\".",
-  "success.whatsapp.flowers": "שלום Cleaf — יש לי שאלה לגבי הזמנת הפרחים שלי.",
+  "success.whatsapp": "היי Cleaf🪴 יש לי שאלה",
+  "success.whatsapp.flowers": "היי Cleaf🪴 יש לי שאלה",
 
   "payment.verify.invalidTitle": "לא הצלחנו לאמת את התשלום",
   "payment.verify.timeoutTitle": "אימות התשלום לוקח יותר זמן מהצפוי",
@@ -1617,7 +1612,8 @@ const he: { [K in keyof typeof en]: string } = {
   "about.where.p5":
     "אנחנו מתחילים בצמחים ובמקומות שאנחנו אוהבים, עם שאיפה ליצור משהו שיגיע להרבה מעבר לעיר שבה התחלנו.",
   "about.signature": "צמחים, אנשים ומקומות.",
-  "shop.whatsapp": "שלום Cleaf — יש לי שאלה לגבי צמח בחנות.",
+  "shop.whatsapp": "היי Cleaf🪴 יש לי שאלה",
+  "shop.siteLink.catalog": "לקטלוג המלא שלנו",
   "shop.empty": "עדיין אין צמחים שפורסמו.",
   "shop.unavailable": "לא זמין",
   "shop.inStock": "במלאי",

@@ -8,7 +8,7 @@ import { CheckoutForm } from "@/components/checkout/CheckoutForm";
 import { FlowerPaymentStartError } from "@/components/checkout/FlowerPaymentStartError";
 import { FlowerPosScanRedirect } from "@/components/checkout/FlowerPosScanRedirect";
 import { PlantImageGallery } from "@/components/plant/PlantImageGallery";
-import { ShopSiteLink } from "@/components/plant/PlantPageContactLink";
+import { PlantPageContactLink } from "@/components/plant/PlantPageContactLink";
 import { PlantPageHeader } from "@/components/plant/PlantPageHeader";
 import { getLocale } from "@/lib/getLocale";
 import { INTERNAL_COOKIE_NAME, isInternalAnalyticsSignal } from "@/lib/internalTraffic";
@@ -261,9 +261,7 @@ export default async function PosCheckoutPage({
                     id="checkout-order-heading"
                     className="text-heading-sm font-semibold text-foreground sm:text-heading"
                   >
-                    {placement.potColor
-                      ? t(locale, "checkout.plant.withPot", { name: displayName })
-                      : displayName}
+                    {t(locale, "checkout.plant.withPot", { name: displayName })}
                   </h1>
                   {placement.plantSizeLabel ? (
                     <p className="text-body mt-1 text-slate-600">
@@ -300,9 +298,19 @@ export default async function PosCheckoutPage({
             />
           </section>
         </div>
-        <div className="flex w-full justify-center pt-2">
-          <ShopSiteLink />
-        </div>
+        <PlantPageContactLink
+          whatsAppMessage={
+            partnerName
+              ? t(locale, "plant.whatsapp.withPartner", {
+                  plantName: displayName,
+                  partnerName,
+                })
+              : t(locale, "plant.whatsapp.withoutPartner", {
+                  plantName: displayName,
+                })
+          }
+          showShopSiteLink
+        />
       </div>
     </main>
   );

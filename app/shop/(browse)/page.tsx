@@ -30,8 +30,15 @@ export default async function ShopPage({ searchParams }: ShopPageProps) {
     <main
       id="main-content"
       tabIndex={-1}
-      className="bg-background text-foreground mx-auto min-h-screen w-full max-w-5xl px-6 pt-10 pb-16"
+      className="bg-background text-foreground mx-auto min-h-screen w-full max-w-5xl px-6 pb-16"
     >
+      <p
+        dir="rtl"
+        className="mb-4 w-full pt-[4px] text-center text-[13px] font-medium text-foreground"
+      >
+        <span className="text-[#487B45]">משלוח חינם מעל ₪99</span>
+        <span>{" • תל אביב והסביבה"}</span>
+      </p>
       <PlantPageHeader knownPartner="" showShopNav />
       <ShopPaymentReturnNotice
         locale={locale}

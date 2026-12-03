@@ -133,6 +133,7 @@ function seedPlants(): PlantProduct[] {
 export async function readPlants(filter?: {
   inventoryType?: InventoryType;
 }): Promise<PlantProduct[]> {
+  // In-stock (any size quantity > 0) first; preserve name order within each group.
   const rows = filter?.inventoryType
     ? await sql`
         SELECT
@@ -143,7 +144,15 @@ export async function readPlants(filter?: {
         FROM plants
         WHERE inventory_type = ${filter.inventoryType}
           AND admin_hidden = false
-        ORDER BY name ASC
+        ORDER BY
+          EXISTS (
+            SELECT 1
+            FROM plant_variants pv
+            INNER JOIN inventory i ON i.variant_id = pv.id
+            WHERE pv.plant_id = plants.id
+              AND i.quantity > 0
+          ) DESC,
+          name ASC
       `
     : await sql`
         SELECT
@@ -153,7 +162,15 @@ export async function readPlants(filter?: {
           care_instructions, created_at, inventory_type, catalog_published
         FROM plants
         WHERE admin_hidden = false
-        ORDER BY name ASC
+        ORDER BY
+          EXISTS (
+            SELECT 1
+            FROM plant_variants pv
+            INNER JOIN inventory i ON i.variant_id = pv.id
+            WHERE pv.plant_id = plants.id
+              AND i.quantity > 0
+          ) DESC,
+          name ASC
       `;
   const plants = (rows as PlantRow[]).map(mapPlantRow);
   if (plants.length > 0) return plants;

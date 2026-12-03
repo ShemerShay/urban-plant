@@ -48,9 +48,12 @@ function IconAccessibility({ className }: { className?: string }) {
 }
 
 interface PlantPageContactLinkProps {
-  whatsAppMessage: string;
+  /** Required when WhatsApp is shown (default). */
+  whatsAppMessage?: string;
   /** Optional public shop link shown below the icon row (POS / success surfaces). */
   showShopSiteLink?: boolean;
+  /** WhatsApp icon+link. Off on payment success (recovery CTA already covers chat). */
+  showWhatsApp?: boolean;
 }
 
 const contactRowClassName =
@@ -65,7 +68,7 @@ const accessibilityLinkClassName =
 const shopSiteLinkClassName =
   "text-caption text-brand-soft hover:text-brand inline-flex min-h-11 items-center justify-center rounded-xl px-3 py-2 font-medium underline-offset-4 transition hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/55 focus-visible:ring-offset-2";
 
-/** Public shop marketing link (cleaf.co.il). */
+/** Public shop marketing link (catalog label beside cleaf.co.il). */
 export function ShopSiteLink({ className = "" }: { className?: string }) {
   const locale = useLocale();
   return (
@@ -75,19 +78,24 @@ export function ShopSiteLink({ className = "" }: { className?: string }) {
       rel="noopener noreferrer"
       className={`${shopSiteLinkClassName} ${className}`.trim()}
     >
-      {SHOP_HOST}
+      <span>{t(locale, "shop.siteLink.catalog")}</span>
+      <span aria-hidden className="mx-1.5 text-brand-muted">
+        ·
+      </span>
+      <span>{SHOP_HOST}</span>
       <span className="sr-only">{t(locale, "common.opensNewTab")}</span>
     </a>
   );
 }
 
-/** In-page utility row: WhatsApp contact + subtle accessibility entry (not in the fixed CTA bar). */
+/** In-page utility row: Instagram (+ optional WhatsApp) and subtle accessibility entry. */
 export function PlantPageContactLink({
-  whatsAppMessage,
+  whatsAppMessage = "",
   showShopSiteLink = false,
+  showWhatsApp = true,
 }: PlantPageContactLinkProps) {
   const locale = useLocale();
-  const href = buildWhatsAppChatUrl(whatsAppMessage);
+  const href = showWhatsApp ? buildWhatsAppChatUrl(whatsAppMessage) : null;
 
   return (
     <div className="mt-14 flex w-full shrink-0 flex-col items-center px-1">
@@ -101,13 +109,15 @@ export function PlantPageContactLink({
         >
           <IconInstagram className="size-5 shrink-0 text-[#E4405F]" />
         </a>
-        <a href={href} target="_blank" rel="noopener noreferrer" className={contactRowClassName}>
-          <IconWhatsApp className="size-5 shrink-0 text-[#25D366]" />
-          <span className="min-w-0 break-words">
-            {t(locale, "plant.contact.ask")}
-            <span className="sr-only">{t(locale, "plant.contact.whatsappSr")}</span>
-          </span>
-        </a>
+        {showWhatsApp && href ? (
+          <a href={href} target="_blank" rel="noopener noreferrer" className={contactRowClassName}>
+            <IconWhatsApp className="size-5 shrink-0 text-[#25D366]" />
+            <span className="min-w-0 break-words">
+              {t(locale, "plant.contact.ask")}
+              <span className="sr-only">{t(locale, "plant.contact.whatsappSr")}</span>
+            </span>
+          </a>
+        ) : null}
 
         <Link
           href={routes.customer.accessibility()}

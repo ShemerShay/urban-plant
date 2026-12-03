@@ -229,7 +229,7 @@ assert.match(successPage, /success\.returnPlant\.flowers/);
 assert.match(successPage, /inventoryTypeOrDefault\(plant\?\.inventoryType\) === "flowers"/);
 
 const messages = read("lib/messages.ts");
-assert.match(messages, /"checkout\.plant\.withPot": "\{name\} והכד שאיתו"/);
+assert.match(messages, /"checkout\.plant\.withPot": "\{name\} והכד שלו"/);
 assert.match(messages, /"checkout\.plant\.withPot": "\{name\} and its pot"/);
 assert.match(messages, /"checkout\.fulfillment\.take": "לקחת"/);
 assert.match(messages, /"checkout\.fulfillment\.pickup": "איסוף"/);
