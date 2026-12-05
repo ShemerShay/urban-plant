@@ -1,8 +1,12 @@
 /**
  * Cleaf Store (catalog) launch discount.
- * Single source of truth for the percent and cent-safe rounding.
+ * Single source of truth for the percent and payable Store price.
  * Does not change offers.consumer_price. POS/partner paths must not import this
  * into charge calculation unless they intentionally opt in.
+ *
+ * When active, the final Store payable price is rounded to the nearest whole
+ * shekel (Math.round). That same amount must be used for browse, cart,
+ * checkout, Cardcom, payment-prep, and stored order lines.
  */
 
 export const CATALOG_LAUNCH_DISCOUNT_PERCENT = 10;
@@ -24,7 +28,8 @@ export function roundCatalogMoney(amount: number): number {
 
 /**
  * Apply launch discount to a list/offer price.
- * Uses integer cents: round(listCents * (100 - percent) / 100) / 100.
+ * Cent-safe discount, then nearest whole shekel for the Store payable price.
+ * When percent is 0, returns the list price unchanged (no whole-shekel rounding).
  */
 export function applyCatalogLaunchDiscount(
   listPrice: number,
@@ -34,13 +39,13 @@ export function applyCatalogLaunchDiscount(
   if (!(listCents > 0)) return 0;
   if (!(percent > 0)) return listCents / 100;
   const discountedCents = Math.round((listCents * (100 - percent)) / 100);
-  return discountedCents / 100;
+  return Math.round(discountedCents / 100);
 }
 
 export type CatalogPricedUnit = {
   /** Original offer / list price (source of truth from offers.consumer_price). */
   listPrice: number;
-  /** Price the customer pays. */
+  /** Price the customer pays (whole shekel when discount is active). */
   unitPrice: number;
   /** Active percent, or null when no discount. */
   discountPercent: number | null;

@@ -17,7 +17,8 @@ type CatalogLaunchPriceProps = {
 
 /**
  * Catalog price with optional launch strikethrough.
- * unitPrice is what the customer pays; listPrice is the original offer price.
+ * unitPrice is the Store payable price (already whole-shekel when discount is active);
+ * listPrice is the original offer price.
  */
 export function CatalogLaunchPrice({
   unitPrice,

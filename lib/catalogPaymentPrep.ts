@@ -351,10 +351,15 @@ async function createCatalogAttemptAndHolds(input: {
             p.name AS plant_name,
             NULLIF(btrim(p.name_he), '') AS plant_name_he,
             NULLIF(btrim(pv.size_label), '') AS size_label,
-            round(
-              round(o.consumer_price, 2) * ((100 - ${launchDiscountPercent}::numeric) / 100.0),
-              2
-            ) AS server_unit_price,
+            CASE
+              WHEN ${launchDiscountPercent}::numeric <= 0 THEN round(o.consumer_price, 2)
+              ELSE round(
+                round(
+                  round(o.consumer_price, 2) * 100
+                    * ((100 - ${launchDiscountPercent}::numeric) / 100.0)
+                ) / 100.0
+              )
+            END AS server_unit_price,
             sv.pot_id,
             CASE
               WHEN sv.pot_id IS NULL THEN NULL
@@ -406,9 +411,16 @@ async function createCatalogAttemptAndHolds(input: {
                 WHERE oa.offer_id = o.id
                   AND oa.scope = 'catalog'
               )
-              AND round(
-                round(o.consumer_price, 2) * ((100 - ${launchDiscountPercent}::numeric) / 100.0),
-                2
+              AND (
+                CASE
+                  WHEN ${launchDiscountPercent}::numeric <= 0 THEN round(o.consumer_price, 2)
+                  ELSE round(
+                    round(
+                      round(o.consumer_price, 2) * 100
+                        * ((100 - ${launchDiscountPercent}::numeric) / 100.0)
+                    ) / 100.0
+                  )
+                END
               ) = i.client_unit_price
               AND p.currency = 'ILS'
               AND i.quantity > 0
