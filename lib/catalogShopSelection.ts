@@ -26,6 +26,7 @@ export type CatalogVariantChoice = {
   potImage?: string;
   offerId: string;
   unitPrice: number;
+  listPrice?: number;
   potQuantity: number;
 };
 
@@ -94,6 +95,7 @@ export type CatalogResolvedConfiguration = {
   sellableVariantId: string;
   offerId: string;
   unitPrice: number;
+  listPrice?: number;
   potId: string | null;
   availableQuantity: number;
 };
@@ -152,6 +154,7 @@ export function resolveCardConfiguration(
     sellableVariantId: variant.id,
     offerId: variant.offerId,
     unitPrice: variant.unitPrice,
+    ...(variant.listPrice != null ? { listPrice: variant.listPrice } : {}),
     potId: variant.potId,
     availableQuantity,
   };
@@ -173,6 +176,7 @@ export function resolveExplicitConfiguration(
     sellableVariantId: variant.id,
     offerId: variant.offerId,
     unitPrice: variant.unitPrice,
+    ...(variant.listPrice != null ? { listPrice: variant.listPrice } : {}),
     potId: variant.potId,
     availableQuantity,
   };

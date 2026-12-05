@@ -8,6 +8,7 @@
 import { cache } from "react";
 
 import type { CatalogCartItem, CatalogCartResolvedLine } from "@/lib/catalogCart";
+import { catalogLaunchUnitPrice } from "@/lib/catalogLaunchDiscount";
 import {
   CATALOG_SHOP_CACHE_TAG,
   CATALOG_SHOP_REVALIDATE_SECONDS,
@@ -25,7 +26,10 @@ export type CatalogShopVariant = {
   potColor?: string;
   potDiameterCm?: number;
   offerId: string;
+  /** Price the customer pays (launch discount applied when active). */
   unitPrice: number;
+  /** Original offer list price when a launch discount is active. */
+  listPrice?: number;
   potQuantity: number;
 };
 
@@ -388,8 +392,9 @@ function readCatalogConfiguration(rows: CatalogConfigurationRow[]): {
     }
 
     if (!row.sellable_variant_id || !row.offer_id) continue;
-    const unitPrice = parsePrice(row.consumer_price);
-    if (unitPrice == null) continue;
+    const offerPrice = parsePrice(row.consumer_price);
+    if (offerPrice == null) continue;
+    const priced = catalogLaunchUnitPrice(offerPrice);
     const potName = optionalTrimmed(row.pot_name ?? undefined);
     const potNameHe = optionalTrimmed(row.pot_name_he ?? undefined);
     const potImage = optionalTrimmed(row.pot_image ?? undefined);
@@ -399,7 +404,8 @@ function readCatalogConfiguration(rows: CatalogConfigurationRow[]): {
       id: row.sellable_variant_id,
       potId: row.pot_id,
       offerId: row.offer_id,
-      unitPrice,
+      unitPrice: priced.unitPrice,
+      ...(priced.discountPercent != null ? { listPrice: priced.listPrice } : {}),
       potQuantity: row.pot_id ? Math.max(0, Number(row.pot_quantity) || 0) : 0,
       ...(potName ? { potName } : {}),
       ...(potNameHe ? { potNameHe } : {}),
@@ -587,6 +593,7 @@ export async function resolveCatalogCartLines(
       availableQuantity: available,
       name: plant.name,
       unitPrice: sellable.unitPrice,
+      ...(sellable.listPrice != null ? { listPrice: sellable.listPrice } : {}),
       currency: plant.currency,
       ...(plant.nameHe ? { nameHe: plant.nameHe } : {}),
       ...(plant.images[0] ? { image: plant.images[0] } : {}),

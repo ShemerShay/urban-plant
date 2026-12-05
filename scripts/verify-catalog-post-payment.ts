@@ -12,9 +12,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TEL_AVIV_STREETS } from "../constants/telAvivStreets";
+import { applyCatalogLaunchDiscount } from "../lib/catalogLaunchDiscount";
 
 const root = process.cwd();
 const TEST_PUBLIC_ORIGIN = "https://urban-plant-catalog-post-payment-verify.example.com";
+const catalogPrice = (listPrice: number) => applyCatalogLaunchDiscount(listPrice);
 
 function read(rel: string): string {
   return readFileSync(join(root, rel), "utf8");
@@ -515,7 +517,7 @@ async function main(): Promise<void> {
       sellableVariantId: noPotA.sellableVariantId,
       offerId: offerA.offer.id,
       quantity: 1,
-      unitPrice: 40,
+      unitPrice: catalogPrice(40),
     };
     const linePot = {
       plantId,
@@ -523,7 +525,7 @@ async function main(): Promise<void> {
       sellableVariantId: withPotA.sellableVariantId,
       offerId: offerPot.offer.id,
       quantity: 2,
-      unitPrice: 55,
+      unitPrice: catalogPrice(55),
     };
     const lineB = {
       plantId,
@@ -531,8 +533,12 @@ async function main(): Promise<void> {
       sellableVariantId: noPotB.sellableVariantId,
       offerId: offerB.offer.id,
       quantity: 1,
-      unitPrice: 55,
+      unitPrice: catalogPrice(55),
     };
+    const totalA = catalogPrice(40);
+    const totalPot = catalogPrice(55) * 2;
+    const totalAB = catalogPrice(40) + catalogPrice(55);
+    const totalAPot = catalogPrice(40) + catalogPrice(55) * 2;
 
     // 1. No customer email: one document, no PDF email, skipped.
     {
@@ -583,7 +589,7 @@ async function main(): Promise<void> {
             return verifiedLp({
               lowProfileId: started.lowProfileId,
               attemptId: started.attemptId,
-              amount: 40,
+              amount: totalA,
               transactionId: txId,
             });
           },
@@ -603,7 +609,7 @@ async function main(): Promise<void> {
       assert.equal(document.IsSendByEmail, false);
       assert.equal("Email" in document, false);
       assert.deepEqual(document.Products, [
-        { Description: originalName, Quantity: 1, UnitCost: 40 },
+        { Description: originalName, Quantity: 1, UnitCost: totalA },
       ]);
       const attempt = await getPaymentAttemptById(started.attemptId);
       assert.equal(attempt?.status, "finalized");
@@ -612,7 +618,7 @@ async function main(): Promise<void> {
       const order = await getOrderById(attempt.finalizedOrderId);
       assert.equal(order?.orderStatus, "sold");
       assert.equal(order?.channel, "catalog");
-      assert.equal(order?.price, 40);
+      assert.equal(order?.price, totalA);
       assert.equal(order?.customerEmail, undefined);
       assert.equal(order?.purchaseEmailStatus, "skipped");
       assert.equal(order?.purchaseEmailSentAt, undefined);
@@ -684,7 +690,7 @@ async function main(): Promise<void> {
             verifiedLp({
               lowProfileId: started.lowProfileId,
               attemptId: started.attemptId,
-              amount: 150,
+              amount: totalAPot,
               transactionId: txId,
             }),
           documentEmailDeps: deps,
@@ -706,14 +712,18 @@ async function main(): Promise<void> {
       assert.equal(document.IsSendByEmail, false);
       assert.equal(document.Email, email);
       assert.deepEqual(document.Products, [
-        { Description: originalName, Quantity: 1, UnitCost: 40 },
-        { Description: `${originalName} (Pot ${tag})`, Quantity: 2, UnitCost: 55 },
+        { Description: originalName, Quantity: 1, UnitCost: catalogPrice(40) },
+        {
+          Description: `${originalName} (Pot ${tag})`,
+          Quantity: 2,
+          UnitCost: catalogPrice(55),
+        },
       ]);
       const documentTotal = document.Products.reduce(
         (sum, line) => sum + line.Quantity * line.UnitCost,
         0,
       );
-      assert.equal(documentTotal, 150);
+      assert.equal(documentTotal, totalAPot);
       assert.ok(!document.Products.some((line) => line.Description.includes("Cleaf (2 items)")));
       assert.ok(!document.Products.some((line) => line.UnitCost === 99 || line.UnitCost === 999));
 
@@ -722,26 +732,26 @@ async function main(): Promise<void> {
       orderIds.push(attempt.finalizedOrderId);
       const order = await getOrderById(attempt.finalizedOrderId);
       assert.equal(order?.plantName, "Cleaf (2 items)");
-      assert.equal(order?.price, 150);
+      assert.equal(order?.price, totalAPot);
       assert.equal(order?.purchaseEmailStatus, "sent");
       assert.ok(order?.purchaseEmailSentAt);
       assert.equal(order?.cardcomDocumentNumber, documentSeq);
       assert.equal(order?.orderStatus, "sold");
       const items = await getOrderItemsByOrderId(attempt.finalizedOrderId);
       assert.equal(items.length, 2);
-    assert.equal(items[0]?.unitPrice, 40);
+    assert.equal(items[0]?.unitPrice, catalogPrice(40));
     assert.equal(items[0]?.potId, null);
     assert.equal(items[0]?.potColorId, null);
-    assert.equal(items[1]?.unitPrice, 55);
+    assert.equal(items[1]?.unitPrice, catalogPrice(55));
     assert.equal(items[1]?.potId, potId);
     assert.equal(items[1]?.potSizeId, null);
     assert.equal(items[1]?.potColorId, null);
-      assert.equal(items[1]?.lineTotal, 110);
+      assert.equal(items[1]?.lineTotal, totalPot);
       assert.equal(items[0]?.plantUnitCost, 18.5);
       const expectedLabel = catalogCustomerProductLabel(items);
       assert.equal(mails[0]?.plantName, expectedLabel);
       assert.equal(mails[0]?.customerEmail, email);
-      assert.equal(mails[0]?.priceDisplay, formatPrice(150, "ILS"));
+      assert.equal(mails[0]?.priceDisplay, formatPrice(totalAPot, "ILS"));
       assert.equal(mails[0]?.careInstructions, undefined);
       assert.deepEqual(mails[0]?.orderLines, [
         { plantName: originalName, potName: null, quantity: 1 },
@@ -834,7 +844,7 @@ async function main(): Promise<void> {
             verifiedLp({
               lowProfileId: started.lowProfileId,
               attemptId: started.attemptId,
-              amount: 55,
+              amount: catalogPrice(55),
               transactionId: 89011,
             }),
           documentEmailDeps: deps,
@@ -844,7 +854,9 @@ async function main(): Promise<void> {
       const request = buildCreateDocumentRequest(created[0]!, { ApiName: "n", ApiPassword: "p" });
       const products = (request.Document as { Products: { Description: string; Quantity: number; UnitCost: number }[]; IsSendByEmail: boolean }).Products;
       assert.equal((request.Document as { IsSendByEmail: boolean }).IsSendByEmail, false);
-      assert.deepEqual(products, [{ Description: originalName, Quantity: 1, UnitCost: 55 }]);
+      assert.deepEqual(products, [
+        { Description: originalName, Quantity: 1, UnitCost: catalogPrice(55) },
+      ]);
       assert.equal(mails.length, 1);
       assert.equal(mails[0]?.attachments?.length, 1);
       assert.equal(mails[0]?.careInstructions, undefined);
@@ -886,7 +898,7 @@ async function main(): Promise<void> {
         sellableVariantId: noPotC.sellableVariantId,
         offerId: offerC.offer.id,
         quantity: 1,
-        unitPrice: 55,
+        unitPrice: catalogPrice(55),
       };
       const started = await startLines([lineA, secondLine], email, true);
       const created: CreateCardcomDocumentInput[] = [];
@@ -914,7 +926,7 @@ async function main(): Promise<void> {
             verifiedLp({
               lowProfileId: started.lowProfileId,
               attemptId: started.attemptId,
-              amount: 95,
+              amount: totalAB,
               transactionId: 89012,
             }),
           documentEmailDeps: deps,
@@ -928,12 +940,12 @@ async function main(): Promise<void> {
       };
       assert.equal(document.IsSendByEmail, false);
       assert.deepEqual(document.Products, [
-        { Description: originalName, Quantity: 1, UnitCost: 40 },
-        { Description: secondName, Quantity: 1, UnitCost: 55 },
+        { Description: originalName, Quantity: 1, UnitCost: catalogPrice(40) },
+        { Description: secondName, Quantity: 1, UnitCost: catalogPrice(55) },
       ]);
       assert.equal(
         document.Products.reduce((sum, line) => sum + line.Quantity * line.UnitCost, 0),
-        95,
+        totalAB,
       );
       assert.equal(mails.length, 1);
       assert.equal(mails[0]?.attachments?.length, 1);
@@ -983,7 +995,7 @@ async function main(): Promise<void> {
       assert.ok(attempt?.finalizedOrderId);
       orderIds.push(attempt.finalizedOrderId);
       assert.equal((await getOrderById(attempt.finalizedOrderId))?.orderStatus, "sold");
-      assert.equal((await getOrderById(attempt.finalizedOrderId))?.price, 95);
+      assert.equal((await getOrderById(attempt.finalizedOrderId))?.price, totalAB);
     }
 
     // 2d. Missing care text still sends the customer email.
@@ -997,7 +1009,7 @@ async function main(): Promise<void> {
           sellableVariantId: noPotC.sellableVariantId,
           offerId: offerC.offer.id,
           quantity: 1,
-          unitPrice: 55,
+          unitPrice: catalogPrice(55),
         }],
         email,
         true,
@@ -1011,7 +1023,7 @@ async function main(): Promise<void> {
             verifiedLp({
               lowProfileId: started.lowProfileId,
               attemptId: started.attemptId,
-              amount: 55,
+              amount: catalogPrice(55),
               transactionId: 89013,
             }),
           documentEmailDeps: {
@@ -1070,7 +1082,7 @@ async function main(): Promise<void> {
           if (failCreate) throw new Error("Cardcom CreateDocument failed");
           documentSeq += 1;
           assert.equal(input.products?.length, 1);
-          assert.equal(input.products?.[0]?.unitCost, 55);
+          assert.equal(input.products?.[0]?.unitCost, catalogPrice(55));
           return { documentType: "TaxInvoiceAndReceipt", documentNumber: documentSeq };
         },
         fetchPdf: async () => {
@@ -1089,7 +1101,7 @@ async function main(): Promise<void> {
             verifiedLp({
               lowProfileId: started.lowProfileId,
               attemptId: started.attemptId,
-              amount: 55,
+              amount: catalogPrice(55),
               transactionId: txId,
             }),
           documentEmailDeps: deps,
@@ -1167,7 +1179,7 @@ async function main(): Promise<void> {
             verifiedLp({
               lowProfileId: started.lowProfileId,
               attemptId: started.attemptId,
-              amount: 55,
+              amount: catalogPrice(55),
               transactionId: txId,
             }),
           documentEmailDeps: deps,

@@ -10,7 +10,10 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { applyCatalogLaunchDiscount } from "../lib/catalogLaunchDiscount";
+
 const root = process.cwd();
+const catalogPrice = (listPrice: number) => applyCatalogLaunchDiscount(listPrice);
 
 function read(rel: string): string {
   return readFileSync(join(root, rel), "utf8");
@@ -362,7 +365,7 @@ async function main(): Promise<void> {
     assert.equal(clamped.length, 1);
     assert.equal(clamped[0]?.quantity, 2);
     assert.equal(clamped[0]?.availableQuantity, 2);
-    assert.equal(clamped[0]?.unitPrice, 90);
+    assert.equal(clamped[0]?.unitPrice, catalogPrice(90));
 
     const holdAttemptId = randomUUID();
     attemptIds.push(holdAttemptId);
@@ -439,7 +442,7 @@ async function main(): Promise<void> {
     const withPotLines = await resolveCatalogCartLines([line(potOffer)]);
     assert.equal(withPotLines.length, 1);
     assert.equal(withPotLines[0]?.potId, clay.id);
-    assert.equal(withPotLines[0]?.unitPrice, 125);
+    assert.equal(withPotLines[0]?.unitPrice, catalogPrice(125));
     assert.equal(withPotLines[0]?.potColor, "Black");
     const pictured = (await readCatalogShopDetail(testPlantId))?.sizes
       .find((entry) => entry.id === medium.id)
@@ -449,7 +452,7 @@ async function main(): Promise<void> {
     const withoutImage = await resolveCatalogCartLines([line(potOffer)]);
     assert.equal(withoutImage.length, 1);
     assert.equal(withoutImage[0]?.potId, clay.id);
-    assert.equal(withoutImage[0]?.unitPrice, 125);
+    assert.equal(withoutImage[0]?.unitPrice, catalogPrice(125));
     assert.equal(withoutImage[0]?.offerId, potOffer.offerId);
     const cleared = (await readCatalogShopDetail(testPlantId))?.sizes
       .find((entry) => entry.id === medium.id)

@@ -18,6 +18,7 @@ import {
   type CreateCardcomLowProfileInput,
 } from "@/lib/cardcom";
 import { CATALOG_CART_MAX_ITEMS } from "@/lib/catalogCart";
+import { catalogLaunchDiscountPercent } from "@/lib/catalogLaunchDiscount";
 import { expireStaleCatalogStockHolds } from "@/lib/catalogStockHolds";
 import { getCheckoutCustomerServerError } from "@/lib/checkoutValidation";
 import { sql } from "@/lib/db";
@@ -311,6 +312,7 @@ async function createCatalogAttemptAndHolds(input: {
     })),
   );
   const plantIds = [...new Set(input.lines.map((line) => line.plantSizeId))].sort();
+  const launchDiscountPercent = catalogLaunchDiscountPercent();
   const lockQueries = plantIds.map(
     (resourceId) => sql`
       SELECT pg_advisory_xact_lock(
@@ -349,7 +351,10 @@ async function createCatalogAttemptAndHolds(input: {
             p.name AS plant_name,
             NULLIF(btrim(p.name_he), '') AS plant_name_he,
             NULLIF(btrim(pv.size_label), '') AS size_label,
-            round(o.consumer_price, 2) AS server_unit_price,
+            round(
+              round(o.consumer_price, 2) * ((100 - ${launchDiscountPercent}::numeric) / 100.0),
+              2
+            ) AS server_unit_price,
             sv.pot_id,
             CASE
               WHEN sv.pot_id IS NULL THEN NULL
@@ -401,7 +406,10 @@ async function createCatalogAttemptAndHolds(input: {
                 WHERE oa.offer_id = o.id
                   AND oa.scope = 'catalog'
               )
-              AND round(o.consumer_price, 2) = i.client_unit_price
+              AND round(
+                round(o.consumer_price, 2) * ((100 - ${launchDiscountPercent}::numeric) / 100.0),
+                2
+              ) = i.client_unit_price
               AND p.currency = 'ILS'
               AND i.quantity > 0
               AND (

@@ -12,9 +12,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { TEL_AVIV_STREETS } from "../constants/telAvivStreets";
+import { applyCatalogLaunchDiscount } from "../lib/catalogLaunchDiscount";
 
 const root = process.cwd();
 const TEST_PUBLIC_ORIGIN = "https://urban-plant-catalog-payment-verify.example.com";
+const catalogPrice = (listPrice: number) => applyCatalogLaunchDiscount(listPrice);
 
 function read(rel: string): string {
   return readFileSync(join(root, rel), "utf8");
@@ -267,7 +269,7 @@ async function main(): Promise<void> {
       sellableVariantId: noPotA.sellableVariantId,
       offerId: offerA.offer.id,
       quantity: 1,
-      unitPrice: 40,
+      unitPrice: catalogPrice(40),
     };
     const linePot = {
       plantId,
@@ -275,8 +277,9 @@ async function main(): Promise<void> {
       sellableVariantId: withPotA.sellableVariantId,
       offerId: offerPot.offer.id,
       quantity: 2,
-      unitPrice: 55,
+      unitPrice: catalogPrice(55),
     };
+    const expectedCheckoutTotal = catalogPrice(40) + catalogPrice(55) * 2;
 
     const stale = await startCatalogCardcomPayment(
       {
@@ -369,7 +372,7 @@ async function main(): Promise<void> {
     if (!started.ok) throw new Error("catalog checkout should start");
     attemptIds.push(started.attemptId);
     assert.equal(createCalls.n, 1);
-    assert.equal(createCalls.amount, 150);
+    assert.equal(createCalls.amount, expectedCheckoutTotal);
     assert.equal(await attemptCount(), 1);
     assert.equal(await inventoryQty(variantA), 8);
 
@@ -378,15 +381,15 @@ async function main(): Promise<void> {
     assert.equal(attempt.channel, "catalog");
     assert.equal(attempt.posSpotId, null);
     assert.equal(attempt.status, "awaiting_payment");
-    assert.equal(attempt.amount, 150);
+    assert.equal(attempt.amount, expectedCheckoutTotal);
     assert.equal(attempt.fulfillmentMethod, "delivery");
     assert.equal(attempt.customerEmail, `buy-${tag}@example.com`);
     assert.ok(attempt.catalogSnapshot);
     assert.equal(attempt.catalogSnapshot.lines.length, 2);
-    assert.equal(attempt.catalogSnapshot.lines[0]?.unitPrice, 40);
+    assert.equal(attempt.catalogSnapshot.lines[0]?.unitPrice, catalogPrice(40));
     assert.equal(attempt.catalogSnapshot.lines[0]?.plantUnitCost, 18.5);
     assert.equal(attempt.catalogSnapshot.lines[0]?.plantUnitCostSource, PLANT_UNIT_COST_SOURCE);
-    assert.equal(attempt.catalogSnapshot.lines[1]?.unitPrice, 55);
+    assert.equal(attempt.catalogSnapshot.lines[1]?.unitPrice, catalogPrice(55));
     assert.equal(attempt.catalogSnapshot.lines[1]?.potId, potId);
     assert.equal(attempt.catalogSnapshot.lines[1]?.potSizeId, null);
     assert.equal(attempt.catalogSnapshot.lines[1]?.potColorId, null);
@@ -428,7 +431,7 @@ async function main(): Promise<void> {
     if (!retried.ok) throw new Error("catalog retry should reuse the attempt");
     assert.equal(retried.orderId, started.attemptId);
     assert.equal(retryCalls.n, 1);
-    assert.equal(retryCalls.amount, 150);
+    assert.equal(retryCalls.amount, expectedCheckoutTotal);
     assert.equal(await attemptCount(), 1);
     const holdsAfterRetry = await holdRows(started.attemptId);
     assert.equal(holdsAfterRetry.length, 2);
@@ -505,12 +508,12 @@ async function main(): Promise<void> {
     assert.equal(order.source, "online");
     assert.equal(order.fulfillment_method, "delivery");
     assert.equal(order.order_status, "sold");
-    assert.equal(Number(order.price), 150);
+    assert.equal(Number(order.price), expectedCheckoutTotal);
     assert.equal(order.pos_spot_id, null);
 
     const items = await getOrderItemsByOrderId(finalized.finalizedOrderId);
     assert.equal(items.length, 2);
-    assert.equal(items[0]?.unitPrice, 40);
+    assert.equal(items[0]?.unitPrice, catalogPrice(40));
     assert.equal(items[0]?.offerId, offerA.offer.id);
     assert.equal(items[0]?.sellableVariantId, noPotA.sellableVariantId);
     assert.equal(items[0]?.plantVariantId, variantA);
@@ -521,7 +524,7 @@ async function main(): Promise<void> {
     assert.equal(items[0]?.plantUnitCost, 18.5);
     assert.equal(items[0]?.plantUnitCostSource, PLANT_UNIT_COST_SOURCE);
     assert.equal(items[0]?.potUnitCost, null);
-    assert.equal(items[1]?.unitPrice, 55);
+    assert.equal(items[1]?.unitPrice, catalogPrice(55));
     assert.equal(items[1]?.offerId, offerPot.offer.id);
     assert.equal(items[1]?.sellableVariantId, withPotA.sellableVariantId);
     assert.equal(items[1]?.plantVariantId, variantA);
@@ -529,7 +532,7 @@ async function main(): Promise<void> {
     assert.equal(items[1]?.potSizeId, null);
     assert.equal(items[1]?.potColorId, null);
     assert.equal(items[1]?.quantity, 2);
-    assert.equal(items[1]?.lineTotal, 110);
+    assert.equal(items[1]?.lineTotal, catalogPrice(55) * 2);
     assert.equal(items[1]?.plantUnitCost, 18.5);
     assert.equal(items[1]?.potUnitCost, 12);
     assert.equal(items[1]?.potUnitCostSource, POT_UNIT_COST_SOURCE);
@@ -596,7 +599,7 @@ async function main(): Promise<void> {
           sellableVariantId: noPotB.sellableVariantId,
           offerId: offerB.offer.id,
           quantity: 1,
-          unitPrice: 55,
+          unitPrice: catalogPrice(55),
         }],
         ...customer(`late-${tag}@example.com`, false),
       },

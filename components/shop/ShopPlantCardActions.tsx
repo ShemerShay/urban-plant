@@ -7,6 +7,7 @@ import { usePostHog } from "posthog-js/react";
 
 import { useShopSizeFilter } from "@/components/shop/ShopCatalogSizeFilter";
 import { CatalogDimensionLine } from "@/components/shop/CatalogDimensionLine";
+import { CatalogLaunchPrice } from "@/components/shop/CatalogLaunchPrice";
 import { CatalogSizeOptions } from "@/components/shop/CatalogSizeOptions";
 import { selectionCatalogDimensions } from "@/lib/catalogDimensions";
 import {
@@ -19,7 +20,6 @@ import {
   catalogCartLineAmount,
 } from "@/lib/catalogCart";
 import { useCatalogCart, writeCatalogCart } from "@/lib/catalogCartStore";
-import { formatCatalogPrice } from "@/lib/catalogPriceFormat";
 import type { CatalogShopCard, CatalogShopSize, CatalogShopVariant } from "@/lib/catalogShop";
 import {
   catalogSizeChoices,
@@ -117,7 +117,6 @@ export function ShopPlantCardActions({
     selectedSize && selectedVariantId
       ? resolveExplicitConfiguration(selectedSize, selectedVariantId)
       : null;
-  const price = resolved ? formatCatalogPrice(resolved.unitPrice, plant.currency, locale) : null;
   const productHref = resolved
     ? shopPlantHref(plant.id, resolved.plantSizeId, resolved.sellableVariantId)
     : routes.shop.plant(plant.id);
@@ -202,7 +201,17 @@ export function ShopPlantCardActions({
           />
         </div>
       ) : null}
-      {price ? <p className="text-caption mt-1 text-neutral-600">{price}</p> : null}
+      {resolved ? (
+        <div className="text-caption mt-1 text-neutral-600">
+          <CatalogLaunchPrice
+            unitPrice={resolved.unitPrice}
+            listPrice={resolved.listPrice}
+            currency={plant.currency}
+            locale={locale}
+            priceClassName="text-neutral-700"
+          />
+        </div>
+      ) : null}
       {noPotVariant || potOptions.length > 0 ? (
         <div
           className="mt-2 inline-flex items-center gap-1.5 flex-wrap"

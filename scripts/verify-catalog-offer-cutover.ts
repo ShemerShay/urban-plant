@@ -10,7 +10,10 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { applyCatalogLaunchDiscount } from "../lib/catalogLaunchDiscount";
+
 const root = process.cwd();
+const catalogPrice = (listPrice: number) => applyCatalogLaunchDiscount(listPrice);
 
 function read(rel: string): string {
   return readFileSync(join(root, rel), "utf8");
@@ -557,9 +560,9 @@ async function main(): Promise<void> {
     assert.ok(potLine && bareLine);
     assert.equal(potLine.potId, pot.id);
     assert.equal(potLine.offerId, potOffer.offer.id);
-    assert.equal(potLine.unitPrice, 55);
+    assert.equal(potLine.unitPrice, catalogPrice(55));
     assert.equal(bareLine.offerId, noPotOffer.offer.id);
-    assert.equal(bareLine.unitPrice, 40);
+    assert.equal(bareLine.unitPrice, catalogPrice(40));
 
     async function insertAttempt(amount: number, snapshot: unknown): Promise<string> {
       const id = randomUUID();
@@ -801,7 +804,7 @@ async function main(): Promise<void> {
     assert.ok(imagelessDetail);
     assert.equal(imagelessDetail.potImage, undefined);
     assert.equal(imagelessDetail.offerId, potOffer.offer.id);
-    assert.equal(imagelessDetail.unitPrice, 55);
+    assert.equal(imagelessDetail.unitPrice, catalogPrice(55));
     const imagelessCart = await resolveCatalogCartLines([
       {
         plantId: testPlantId,
@@ -812,7 +815,7 @@ async function main(): Promise<void> {
       },
     ]);
     assert.equal(imagelessCart.length, 1);
-    assert.equal(imagelessCart[0]?.unitPrice, 55);
+    assert.equal(imagelessCart[0]?.unitPrice, catalogPrice(55));
     assert.equal(imagelessCart[0]?.potId, pot.id);
 
     const lowProfileId = `lp-imageless-${randomUUID()}`;
@@ -825,7 +828,7 @@ async function main(): Promise<void> {
             sellableVariantId: potVariant.sellableVariantId,
             offerId: potOffer.offer.id,
             quantity: 1,
-            unitPrice: 55,
+            unitPrice: catalogPrice(55),
           },
         ],
         fullName: "Cutover",

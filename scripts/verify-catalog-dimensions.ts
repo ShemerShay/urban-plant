@@ -131,9 +131,9 @@ function assertCopy(): void {
   const detail = detailSource.slice(detailSource.indexOf("return ("));
   const card = cardSource.slice(cardSource.indexOf("return ("));
   assert.ok(detail.indexOf("<CatalogSizeOptions") < detail.indexOf("<CatalogDimensionLine"));
-  assert.ok(detail.indexOf("<CatalogDimensionLine") < detail.indexOf("formatCatalogPrice"));
+  assert.ok(detail.indexOf("<CatalogDimensionLine") < detail.indexOf("CatalogLaunchPrice"));
   assert.ok(card.indexOf("<CatalogSizeOptions") < card.indexOf("<CatalogDimensionLine"));
-  assert.ok(card.indexOf("<CatalogDimensionLine") < card.indexOf("{price"));
+  assert.ok(card.indexOf("<CatalogDimensionLine") < card.indexOf("CatalogLaunchPrice"));
   assert.match(detail, /diameterCm=\{dimensionLine\.diameterCm\}/);
   assert.match(card, /diameterCm=\{dimensionLine\.diameterCm\}/);
   assert.match(read("components/admin/AdminPotsManager.tsx"), /admin\.pots\.diameter/);

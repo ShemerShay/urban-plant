@@ -10,7 +10,10 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { applyCatalogLaunchDiscount } from "../lib/catalogLaunchDiscount";
+
 const root = process.cwd();
+const catalogPrice = (listPrice: number) => applyCatalogLaunchDiscount(listPrice);
 
 function read(rel: string): string {
   return readFileSync(join(root, rel), "utf8");
@@ -161,7 +164,7 @@ function assertShopWiring(): void {
   assert.doesNotMatch(shopCard, /startCardcom/);
   const shopCardActions = read("components/shop/ShopPlantCardActions.tsx");
   assert.match(shopCardActions, /"use client"/);
-  assert.match(shopCardActions, /formatCatalogPrice/);
+  assert.match(shopCardActions, /CatalogLaunchPrice/);
   assert.match(shopCardActions, /CatalogSizeOptions/);
   assert.match(shopCardActions, /resolveCardConfiguration/);
   assert.match(shopCardActions, /defaultCatalogCardSizeId\(plant\.sizes, filter\)/);
@@ -594,7 +597,8 @@ async function main(): Promise<void> {
     await seedNoPotOffer(small.id, 40);
     const onePrice = (await readCatalogShopCards()).find((card) => card.id === testPlantId);
     assert.ok(onePrice);
-    assert.equal(onePrice.sizes[0]?.variants[0]?.unitPrice, 40);
+    assert.equal(onePrice.sizes[0]?.variants[0]?.unitPrice, catalogPrice(40));
+    assert.equal(onePrice.sizes[0]?.variants[0]?.listPrice, 40);
     assert.equal(onePrice.unavailable, true);
 
     let bareRejected = false;
@@ -634,7 +638,7 @@ async function main(): Promise<void> {
     const stillOne = await readCatalogShopDetail(testPlantId);
     assert.ok(stillOne);
     assert.equal(stillOne.sizes.length, 1);
-    assert.equal(stillOne.sizes[0]?.variants[0]?.unitPrice, 40);
+    assert.equal(stillOne.sizes[0]?.variants[0]?.unitPrice, catalogPrice(40));
     assert.equal("averageSize" in stillOne, false);
 
     const medium = await createPlantVariant({
@@ -747,21 +751,21 @@ async function main(): Promise<void> {
     const sizeL = byLabel.get("L");
     assert.ok(sizeS && sizeM && sizeL);
     assert.equal(sizeS.nurseryPotDiameterCm, 12);
-    assert.equal(sizeS.variants[0]?.unitPrice, 40);
+    assert.equal(sizeS.variants[0]?.unitPrice, catalogPrice(40));
     assert.equal(sizeS.quantity, 0);
     assert.equal(sizeM.quantity, 2);
-    assert.equal(sizeM.variants[0]?.unitPrice, 90);
+    assert.equal(sizeM.variants[0]?.unitPrice, catalogPrice(90));
     assert.equal(sizeL.nurseryPotDiameterCm, 21);
-    assert.equal(sizeL.variants[0]?.unitPrice, 70);
+    assert.equal(sizeL.variants[0]?.unitPrice, catalogPrice(70));
     const pictured = sizeM.variants.find((variant) => variant.id === claySellable.sellableVariantId);
     const imageless = sizeM.variants.find((variant) => variant.id === stoneSellable.sellableVariantId);
     assert.equal(pictured?.potImage, sourcePlant.images[0]);
     assert.equal(pictured?.offerId, clayOffer.offer.id);
-    assert.equal(pictured?.unitPrice, 110);
+    assert.equal(pictured?.unitPrice, catalogPrice(110));
     assert.ok(imageless);
     assert.equal(imageless.potImage, undefined);
     assert.equal(imageless.offerId, stoneOffer.offer.id);
-    assert.equal(imageless.unitPrice, 80);
+    assert.equal(imageless.unitPrice, catalogPrice(80));
     assert.equal(resolveCardVariant(sizeM)?.id, claySellable.sellableVariantId);
     assert.equal(resolveCardVariant(sizeM)?.potImage, sourcePlant.images[0]);
     assert.equal(

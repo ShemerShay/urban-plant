@@ -4,6 +4,7 @@ import { TrackPurchaseCompleted } from "@/components/analytics/TrackPurchaseComp
 import { CustomerRecoveryActions } from "@/components/customer/CustomerRecoveryActions";
 import { RememberCustomerPath } from "@/components/customer/RememberCustomerPath";
 import { PlantPageContactLink } from "@/components/plant/PlantPageContactLink";
+import { OrderFeedbackForm } from "@/components/success/OrderFeedbackForm";
 import { isValidOrderIdUuid } from "@/lib/cardcomPaymentStatus";
 import { getLocale } from "@/lib/getLocale";
 import { t } from "@/lib/messages";
@@ -13,6 +14,17 @@ import { localizedPlantText } from "@/lib/plantDisplay";
 import { getOrderById } from "@/lib/ordersStorage";
 import { posSpotPath } from "@/lib/routes";
 import { isVerifiedPaidOrderStatus } from "@/lib/status";
+
+function orderNeedsOptionalFeedbackContact(order: {
+  channel?: "partner" | "catalog";
+  fulfillmentMethod: string;
+  fullName: string;
+  phone: string;
+}): boolean {
+  if (order.channel === "catalog") return false;
+  if (order.fulfillmentMethod !== "pickup") return false;
+  return !order.fullName.trim() && !order.phone.trim();
+}
 
 interface SuccessPageProps {
   searchParams: Promise<{
@@ -245,6 +257,13 @@ export default async function SuccessPage({ searchParams }: SuccessPageProps) {
                 })}
           </p>
         </section>
+
+        {showCompletedPurchase && order ? (
+          <OrderFeedbackForm
+            orderId={order.orderId}
+            askOptionalContact={orderNeedsOptionalFeedbackContact(order)}
+          />
+        ) : null}
       </div>
 
       <CustomerRecoveryActions

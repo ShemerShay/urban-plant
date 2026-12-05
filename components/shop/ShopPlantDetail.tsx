@@ -9,6 +9,7 @@ import { PlantImageGallery } from "@/components/plant/PlantImageGallery";
 import { PlantProductAbout } from "@/components/plant/PlantProductAbout";
 import { PlantProductInfoGrid } from "@/components/plant/PlantProductInfoGrid";
 import { CatalogDimensionLine } from "@/components/shop/CatalogDimensionLine";
+import { CatalogLaunchPrice } from "@/components/shop/CatalogLaunchPrice";
 import { CatalogSizeOptions } from "@/components/shop/CatalogSizeOptions";
 import { selectionCatalogDimensions } from "@/lib/catalogDimensions";
 import {
@@ -21,7 +22,6 @@ import {
   catalogCartLineAmount,
 } from "@/lib/catalogCart";
 import { useCatalogCart, writeCatalogCart } from "@/lib/catalogCartStore";
-import { formatCatalogPrice } from "@/lib/catalogPriceFormat";
 import type { CatalogShopDetail, CatalogShopSize, CatalogShopVariant } from "@/lib/catalogShop";
 import {
   catalogSizeChoices,
@@ -245,9 +245,15 @@ export function ShopPlantDetail({
 
             <div className="w-full">
               {selectedVariant ? (
-                <p className="text-heading-sm font-medium text-foreground">
-                  {formatCatalogPrice(selectedVariant.unitPrice, plant.currency, locale)}
-                </p>
+                <div className="text-heading-sm font-medium text-foreground">
+                  <CatalogLaunchPrice
+                    unitPrice={selectedVariant.unitPrice}
+                    listPrice={selectedVariant.listPrice}
+                    currency={plant.currency}
+                    locale={locale}
+                    priceClassName="text-heading-sm font-medium text-foreground"
+                  />
+                </div>
               ) : null}
               {selectedSize.nurseryPotDiameterCm != null ? (
                 <p className="text-caption mt-1 text-neutral-600">

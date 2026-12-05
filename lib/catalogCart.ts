@@ -21,6 +21,8 @@ export type CatalogCartResolvedLine = CatalogCartItem & {
   sizeLabel?: string;
   nurseryPotDiameterCm?: number;
   unitPrice: number;
+  /** Original offer list price when a catalog launch discount is active. */
+  listPrice?: number;
   currency: PlantProduct["currency"];
   potId: string | null;
   potName?: string;
